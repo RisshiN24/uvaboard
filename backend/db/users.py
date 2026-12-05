@@ -18,7 +18,7 @@ async def find_saved_events(user_id):
         async with await cnx.cursor() as cur:
             query = """
                 WITH saved_event_ids AS (
-                    SELECT event_id FROM SavedEvents WHERE = user_id = %s
+                    SELECT event_id FROM SavedEvents WHERE user_id = %s
                 )
                 SELECT *
                 FROM saved_event_ids INNER JOIN Events
