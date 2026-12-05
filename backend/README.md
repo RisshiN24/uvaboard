@@ -19,7 +19,6 @@ Interactive API docs: http://127.0.0.1:8000/docs
 
 [FastAPI first steps](https://fastapi.tiangolo.com/tutorial/first-steps/) · [Uvicorn environment file settings](https://uvicorn.dev/settings/#production)
 
-Routes with pending database work return HTTP 501 after request validation.
 Event poster fields on create and update accept multipart JPEG or PNG uploads
 up to 1,000,000 bytes. Reuse the same JWT secret across server restarts when
 existing tokens need to remain valid.
