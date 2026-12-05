@@ -25,6 +25,7 @@ CREATE TABLE Orgs (
 CREATE TABLE Events (
     event_id varchar(36) PRIMARY KEY, -- created using uuid() 
     event_name varchar(200) NOT NULL, 
+    poster mediumblob NOT NULL,
     creation_date datetime NOT NULL,
     event_date datetime NOT NULL
     CONSTRAINT fk_event_creator
