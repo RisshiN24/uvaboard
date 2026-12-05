@@ -45,17 +45,6 @@ async def find_saved_events(user_id):
             # res is a list, could be empty
             return res
 
-async def check_event(event_id):
-    async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
-            query = "SELECT event_id FROM Events WHERE event_id = %s"
-            try:
-                await cur.execute(query, (event_id,))
-                res = await cur.fetchone()
-            except mysql.connector.Error:
-                raise Exception
-            return res
-
 async def create_saved_events(user_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
