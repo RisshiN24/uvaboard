@@ -20,8 +20,8 @@ async def create_user(user_id, name, email, creation_date, hashed_password):
         async with await cnx.cursor() as cur:
             query = "INSERT INTO Users (user_id, full_name, email, hashed_password, creation_date) VALUES (%s, %s, %s, %s, %s)"
             try:
-                cur.execute(query, (user_id, name, email, hashed_password, creation_date))
-                cnx.commit()
+                await cur.execute(query, (user_id, name, email, hashed_password, creation_date))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -42,8 +42,8 @@ async def create_interests(user_id, tag_ids):
             query = "INSERT INTO UserInterests (user_id, tag_id) VALUES (%s, %s)"
             try:
                 for tag_id in tag_ids:
-                    cur.execute(query, (user_id, tag_id))
-                cnx.commit()
+                    await cur.execute(query, (user_id, tag_id))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
         
