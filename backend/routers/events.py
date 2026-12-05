@@ -3,13 +3,11 @@ from io import BytesIO
 from typing import Annotated
 from uuid import UUID, uuid4
 
-import mysql.connector.aio
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from ..db.config import db_config
-from ..db.events import get_events
+from ..db.events import check_event, get_events
 from ..db.orgs import is_org_admin
 from ..db.tags import check_tag
 
@@ -20,17 +18,6 @@ from ..errors import connection_error, id_lookup_pending
 router = APIRouter(prefix="/events", tags=["Events"])
 POSTER_MAX_BYTES = 1_000_000
 POSTER_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
-
-async def check_event(event_id):
-    async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
-            query = "SELECT event_id FROM Events WHERE event_id = %s"
-            try:
-                await cur.execute(query, (event_id,))
-                res = await cur.fetchone()
-            except mysql.connector.Error:
-                raise Exception
-            return res
 
 def validate_poster(poster: UploadFile) -> bytes:
     data = poster.file.read(POSTER_MAX_BYTES + 1)

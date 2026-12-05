@@ -1,4 +1,7 @@
 import mysql.connector
+import mysql.connector.aio
+
+from .config import db_config
 
 async def get_events(name, tag_ids, current_time):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
@@ -139,3 +142,15 @@ async def delete_event_tags(event_id, tag_ids):
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
+
+
+async def check_event(event_id):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "SELECT event_id FROM Events WHERE event_id = %s"
+            try:
+                await cur.execute(query, (event_id,))
+                res = await cur.fetchone()
+            except mysql.connector.Error:
+                raise Exception
+            return res
