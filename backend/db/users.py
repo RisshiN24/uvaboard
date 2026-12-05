@@ -49,8 +49,8 @@ async def create_saved_events(user_id, event_ids):
             query = "INSERT INTO SavedEvents (user_id, event_id) VALUES (%s, %s)"
             try:
                 for event_id in event_ids:
-                    cur.execute(query, (user_id, event_id))
-                cnx.commit()
+                    await cur.execute(query, (user_id, event_id))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -60,8 +60,8 @@ async def delete_saved_events(user_id, event_ids):
             query = "DELETE FROM SavedEvents WHERE user_id = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
-                    cur.execute(query, (user_id, event_id))
-                cnx.commit()
+                    await cur.execute(query, (user_id, event_id))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -83,8 +83,8 @@ async def delete_interests(user_id, tag_ids):
             query = "DELETE FROM UserInterests WHERE user_id = %s AND tag_id = %s"
             try:
                 for tag_id in tag_ids:
-                    cur.execute(query, (user_id, tag_id))
-                cnx.commit()
+                    await cur.execute(query, (user_id, tag_id))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -113,6 +113,7 @@ async def update_user_data(user_id, name):
             query = "UPDATE Users SET full_name = %s WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id, name))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -122,5 +123,6 @@ async def delete_user_data(user_id):
             query = "DELETE FROM Users WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id,))
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
