@@ -6,8 +6,8 @@ from ..errors import connection_error, id_lookup_pending
 from ..schemas import EventIDs, Name, RequestBody, TagIDs
 from ..security import CurrentUser
 from ..db.tags import check_tag
+from ..db.events import check_event
 from ..db.users import (
-    check_event,
     create_interests,
     create_saved_events,
     delete_saved_events,

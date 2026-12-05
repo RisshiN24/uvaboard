@@ -9,7 +9,7 @@ from ..schemas import EventIDs, Name, OrgID, RequestBody
 from ..security import CurrentUser
 
 from ..db.orgs import get_org_id, is_org_admin, delete_org, update_org, get_org_events, unlink_org_events
-from ..db.users import check_event
+from ..db.events import check_event
 
 router = APIRouter(prefix="/orgs", tags=["Organizations"])
 OrgIDPath = Annotated[OrgID, Path()]
