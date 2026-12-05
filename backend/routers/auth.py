@@ -45,26 +45,24 @@ async def login(data: Login) -> dict[str, str]:
     return issue_access_token(user_id)
 
 
-@router.post("/signup", status_code=201, dependencies=[Depends(id_lookup_pending)])
+@router.post("/signup", status_code=201)
 async def signup(data: Signup) -> dict[str, str]:
     # TODO: Update the handwritten signup logic to use tag_ids, then remove the dependency.
     user_id = uuid4()
     creation_date = datetime.now(timezone.utc)
     hashed_password = await run_in_threadpool(hash_password, data.password.get_secret_value())
     account_created = False
-    tag_ids = []
-    # First, verify that tag names are proper, save tag IDs
-    for tag_name in data.tags:
+
+    for tag_id in data.tag_ids:
         try:
-            tag_id = await check_tag(tag_name)
+            found_tag_id = await check_tag(tag_id)
             if tag_id is None:
                 raise HTTPException(404, "Not all tags provided are proper.")
-            tag_ids.add(tag_id)
         except Exception:
             raise connection_error()
-    # Now, once all tag_ids are collected, we can actually create the user and create user interests
-    # We can only create interests after the user has been created
+
     try:
+        # TODO: This is potentially problematic if only create_user() runs and then we have a crash
         await create_user(user_id, data.name, data.email, creation_date, data.hashed_password)
         await create_interests(user_id, tag_ids)
     except Exception:
