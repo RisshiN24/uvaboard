@@ -43,7 +43,7 @@ async def create_interests(user_id, tag_ids):
             try:
                 for tag_id in tag_ids:
                     cur.execute(query, (user_id, tag_id))
-                cur.commit()
+                cnx.commit()
             except mysql.connector.Error:
                 raise Exception
         
