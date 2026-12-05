@@ -6,7 +6,7 @@ CREATE TABLE Users (
     user_id varchar(36) PRIMARY KEY, -- created using uuid() 
     full_name varchar(200) NOT NULL, 
     email varchar(200) UNIQUE NOT NULL,
-    hashed_password varchar(64) NOT NULL, -- SHA-256 hash (for security reasons, we don't store plaintext passwords)
+    hashed_password varchar(200) NOT NULL, -- ~69 bytes if you have a 32 byte tag/hash 
     creation_date datetime NOT NULL
 );
 
