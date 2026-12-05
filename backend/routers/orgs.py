@@ -1,17 +1,26 @@
+from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Path
-from pydantic import StrictBool
+from fastapi import APIRouter, Depends, Path
+from pydantic import Field, StrictBool
 
-from ..errors import connection_error
-from ..schemas import EventIDs, Name, RequestBody
+from ..errors import connection_error, id_lookup_pending
+from ..schemas import EventIDs, Name, OrgID, RequestBody
 from ..security import CurrentUser
 
 from ..db.orgs import get_org_id, is_org_admin, delete_org, update_org, get_org_events, unlink_org_events
 from ..db.users import check_event
 
 router = APIRouter(prefix="/orgs", tags=["Organizations"])
-OrgName = Annotated[str, Path(max_length=200)]
+OrgIDPath = Annotated[OrgID, Path()]
+
+
+class OrgDetails(RequestBody):
+    org_id: Annotated[str, Field(max_length=36)]
+    org_name: Name
+    uva_status: bool
+    creation_date: datetime
+
 
 # TODO: Does the body need to provide uva_status = None even if we're not updating
 # Does the validation on the backend just fill it in as None if it wasn't mentioned?
@@ -20,8 +29,15 @@ class UpdateOrg(RequestBody):
     uva_status: StrictBool
 
 
-@router.get("/{org_name}/events")
-async def list_org_events(org_name: OrgName, user_id: CurrentUser):
+@router.get("")
+async def list_orgs() -> list[OrgDetails]:
+    # TODO: Return all organization records from the handwritten database layer.
+    return []
+
+
+@router.get("/{org_id}/events", dependencies=[Depends(id_lookup_pending)])
+async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
+    # TODO: Update the handwritten org event listing to use org_id, then remove the dependency.
     try:
         org_id = await get_org_id(org_name)
     except Exception:
@@ -47,8 +63,9 @@ async def list_org_events(org_name: OrgName, user_id: CurrentUser):
     return res
 
 
-@router.delete("/{org_name}/events", status_code=204)
-async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentUser):
+@router.delete("/{org_id}/events", status_code=204, dependencies=[Depends(id_lookup_pending)])
+async def unlink_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):
+    # TODO: Update the handwritten org event unlinking to use org_id, then remove the dependency.
     try:
         org_id = await get_org_id(org_name)
     except Exception:
@@ -85,8 +102,9 @@ async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentU
 
 
 
-@router.patch("/{org_name}")
-async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
+@router.patch("/{org_id}", dependencies=[Depends(id_lookup_pending)])
+async def update_org(org_id: OrgIDPath, data: UpdateOrg, user_id: CurrentUser):
+    # TODO: Update the handwritten org update logic to use org_id, then remove the dependency.
     try:
         org_id = await get_org_id(org_name)
     except Exception:
@@ -110,8 +128,9 @@ async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
     except Exception:
         raise connection_error()
 
-@router.delete("/{org_name}", status_code=204)
-async def delete_org(org_name: OrgName, user_id: CurrentUser):
+@router.delete("/{org_id}", status_code=204, dependencies=[Depends(id_lookup_pending)])
+async def delete_org(org_id: OrgIDPath, user_id: CurrentUser):
+    # TODO: Update the handwritten org deletion logic to use org_id, then remove the dependency.
     # Get org id from org name
     try:
         org_id = await get_org_id(org_name)
@@ -137,3 +156,4 @@ async def delete_org(org_name: OrgName, user_id: CurrentUser):
         raise connection_error()
 
 
+# TODO: Need to have a route where we just get org names so that this can support filtering

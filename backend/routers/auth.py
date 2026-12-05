@@ -1,13 +1,15 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import EmailStr, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
 
-from ..db.auth import check_tag, create_interests, create_user, get_user_hashed_password
-from ..errors import connection_error
-from ..schemas import Name, RequestBody, TagName
+from ..db.auth import get_user_hashed_password
+from ..db.tags import check_tag
+from ..db.users import create_interests, create_user
+from ..errors import connection_error, id_lookup_pending
+from ..schemas import Name, RequestBody, TagID
 from ..security import hash_password, issue_access_token, unauthorized, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -20,7 +22,7 @@ class Login(RequestBody):
 
 class Signup(Login):
     name: Name
-    tags: list[TagName]
+    tag_ids: list[TagID]
 
     @field_validator("email")
     @classmethod
@@ -43,8 +45,9 @@ async def login(data: Login) -> dict[str, str]:
     return issue_access_token(user_id)
 
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, dependencies=[Depends(id_lookup_pending)])
 async def signup(data: Signup) -> dict[str, str]:
+    # TODO: Update the handwritten signup logic to use tag_ids, then remove the dependency.
     user_id = uuid4()
     creation_date = datetime.now(timezone.utc)
     hashed_password = await run_in_threadpool(hash_password, data.password.get_secret_value())

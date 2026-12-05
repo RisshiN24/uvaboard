@@ -1,12 +1,20 @@
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
-from ..errors import connection_error
-from ..schemas import EventIDs, Name, RequestBody, TagNames
+from ..errors import connection_error, id_lookup_pending
+from ..schemas import EventIDs, Name, RequestBody, TagIDs
 from ..security import CurrentUser
-from ..db.users import find_created_events, find_saved_events, check_event, create_saved_events, delete_saved_events, find_interests
-from ..db.auth import check_tag, create_interests
+from ..db.tags import check_tag
+from ..db.users import (
+    check_event,
+    create_interests,
+    create_saved_events,
+    delete_saved_events,
+    find_created_events,
+    find_interests,
+    find_saved_events,
+)
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -80,8 +88,9 @@ async def list_interests(user_id: CurrentUser):
     return res
 
 
-@router.post("/me/interests", status_code=201)
-async def add_interests(data: TagNames, user_id: CurrentUser):
+@router.post("/me/interests", status_code=201, dependencies=[Depends(id_lookup_pending)])
+async def add_interests(data: TagIDs, user_id: CurrentUser):
+    # TODO: Update the handwritten interest creation logic to use tag_ids, then remove the dependency.
     tag_ids = []
     # First verify that all tags in data: TagNames are good
     for tag_id in data.tag_ids:
@@ -98,8 +107,9 @@ async def add_interests(data: TagNames, user_id: CurrentUser):
         raise connection_error()
 
 
-@router.delete("/me/interests", status_code=204)
-async def delete_interests(data: TagNames, user_id: CurrentUser):
+@router.delete("/me/interests", status_code=204, dependencies=[Depends(id_lookup_pending)])
+async def delete_interests(data: TagIDs, user_id: CurrentUser):
+    # TODO: Update the handwritten interest removal logic to use tag_ids, then remove the dependency.
     tag_ids = []
     # First verify that all tags in data: TagNames are good
     for tag_id in data.tag_ids:

@@ -7,6 +7,10 @@
 When thinking about functionalities, we want to think about what objects or 'things' we want our system's users to be able to interact with. 
     - Once we get those objects down AND their relationships with other objects (in this app, it's all objects/entities that are persisted), we can easily figure out what needs to be supported (appropriate CRUD). We can answer the question: **"What information do I want to see, create, update, and/or delete?"**
 
+## Entity references
+- Send `tag_id` or `org_id` for a single selection, and `tag_ids` for multiple tags. Keep names for display, text search, and name edits.
+- Event filters, signup, interest changes, and organization-specific routes declare ID inputs and return HTTP 503 until the handwritten lookups are updated. Event creation accepts IDs and still needs database wiring.
+
 ## Authentication
 - Login
     - Input: email, password
@@ -16,15 +20,21 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - Signup uses a standalone password hashing utility; storage remains handwritten database logic.
     - JWT will be used later. We'll have browser client store it in local storage, and then look for it on requests to the backend.
 - Signup 
-    - Input: name, UVA email (must end in @virginia.edu), password, tags
+    - Input: name, UVA email (must end in @virginia.edu), password, `tag_ids`
     - should do nearly everything login does but instead of checking if this user already exists, it will create one (see user table for what is needed), and return an HTTP error if creation cannot be done.
     - Interests
         - Signup will also take user's interests which are tags, only tags in the Tags table are provided as options for the user to choose
         - If a tag is passed that is not valid, there should be an error raised and signup shouldn't proceed 
 
 ## Viewing/reading
+- Get all tags (`GET /tags`)
+    - Input: none. Available without authentication.
+    - Output: a list of `tag_id` and `tag_name` pairs. The frontend displays names and stores IDs for event creation.
+- Get all organizations (`GET /orgs`)
+    - Input: none. Available without authentication.
+    - Output: a list of organizations, each with `org_id`, `org_name`, `uva_status`, and `creation_date`. The frontend displays names and submits the selected `org_id`.
 - Get events
-    - Input: name (optional), tag(s) (optional), org (optional)  
+    - Input: name (optional text search), `tag_ids` (optional), `org_id` (optional)
     - Should be able to filter by tag, org, name (for search, can do fuzzy match)
         - This will involve using EventTags
         - This will involve reading from OrgEvents
@@ -44,15 +54,14 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - Input: user ID (found using dependency)
     - Similar process to getting user saved events
 - Get an org's events
-    - Input: user ID (found using dependency; used to validate admin status), org name (must be unique)
-    - We'll get the org ID from the org name by filtering on Orgs
+    - Input: user ID (found using dependency; used to validate admin status), `org_id`
     - We'll then search for (user ID, org ID) tuple in OrgAdmins
     - If found, then return org events for that org ID
     - Else, return error.
 
 ## Creating
 - Create event
-    - Input: user_id (found using dependency), event details (name, poster, event date), event tags (optional), org_name (optional)   
+    - Input: user_id (found using dependency), event details (name, poster, event date), `tag_ids` (optional), `org_id` (optional)
     - Org linking
         - Org admins can link an event to an org they are part of
         - Admin status for an org must be verified before creating the event because our DB doesn't have a check in place
@@ -62,14 +71,13 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - Verify that all events exise - else: error
     - Add to SavedEvents the (user_id, event_id) tuples
 - Create interests (user tags)
-    - Input: user_id (found using dependency; used to ensure this is the user's interests), tag name(s)
-    - Verify all tags exist in Tags, else: error
-    - Get the tag_ids from Tags
+    - Input: user_id (found using dependency; used to ensure this is the user's interests), `tag_ids`
+    - Verify all supplied tag IDs exist in Tags, else: error
     - Add to UserInterests the (user_id, tag_id) tuples
     - This could mean simply adding to a list of user tags that user already has
 - Create event tags
-    - Input: user_id (found using dependency; used to ensure this is the user's event), event_id (frontend should be storing these), tag names
-    - Verify all tags exist in Tags and get the tag_id for valid tags, else: error
+    - Input: user_id (found using dependency; used to ensure this is the user's event), event_id (frontend should be storing these), `tag_ids`
+    - Verify all supplied tag IDs exist in Tags, else: error
     - Verify that the event exists in Events - else: error
     - Add tags to an event by adding (event_id, tag_id) tuples to the EventTags table
 - Create feedback
@@ -91,7 +99,7 @@ When thinking about functionalities, we want to think about what objects or 'thi
 - Update event data (that this user created OR that are in the user's org because being an admin should have privileges)
     - Input: event_id, any piece of event data that should be mutable (name, poster, event_date) - this excludes creation_date, user_id and event_id
 - Update org data (if the user is this org's admin)
-    - Input: name, uva_status, can't change creation_date, org_id
+    - Input: `org_id` (identifies the organization), name, uva_status. The organization ID and creation date are immutable.
 
 **NOTE**: For simplicity we won't have updates for feedback and report, if a user wants to send more detail or update details provided, they can directly contact us externally via email.
 
@@ -104,8 +112,8 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - Validate that the user created all those events (by checking the Events table) - if not, error
     - Then, delete from Events
 - Delete event tags
-    - Input: user_id, event_id, tag names (as many as needed)
-    - Verify all tags (the tag names) exist in Tags and get the tag_id for valid tags, else: error
+    - Input: user_id, event_id, `tag_ids`
+    - Verify all supplied tag IDs exist in Tags, else: error
     - Validate all (event_id, tag_id) tuples are valid in EventTags, else: error
     - Delete those tuples
 - Delete saved event
@@ -114,8 +122,7 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - If any invalid, then stop and return error
     - Else, delete.
 - Delete org event (if user is an admin)
-    - Input: user_id (to validate admin status), org name, event_id(s)
-    - Get org_id for that org_name
+    - Input: user_id (to validate admin status), `org_id`, event_id(s)
     - Validate admin status
     - If valid, then remove events based on the event ids passed in
     - Ensure that all those (org_id, event_id) tuples exist in OrgEvents before deletion
@@ -123,14 +130,14 @@ When thinking about functionalities, we want to think about what objects or 'thi
     - This only removes the link to that event from the org, it doesn't actually delete the event
     - Only the user who created it can delete that event
 - Delete interests
-    - Input: user_id, tag names
-    - Validate that tag names are valid in Tags and get the tag_ids - else: error
+    - Input: user_id, `tag_ids`
+    - Verify all supplied tag IDs exist in Tags, else: error
     - Get all (user_id, tag_id) tuples in UserInterests, if any invalid, then error
     - Delete those tuples.
     - Don't have to delete all of them, again, this is essentially like *updating*
 - Delete organization (if user is an admin)
-    - Input: user_id, org name
-    - Get the org_id from Orgs and then verify that this user is an admin by checking for (user_id, org_id) in OrgAdmins - else: error
+    - Input: user_id, `org_id`
+    - Verify that this user is an admin by checking for (user_id, org_id) in OrgAdmins - else: error
     - Delete the org (cascade delete)
 
 # Tables

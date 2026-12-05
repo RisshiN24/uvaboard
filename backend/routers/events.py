@@ -3,12 +3,16 @@ from io import BytesIO
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from ..schemas import EventIDs, TagName, TagNames
+from ..db.events import get_events
+from ..db.tags import check_tag
+
+from ..schemas import EventIDs, OrgID, TagID, TagIDs
 from ..security import CurrentUser
+from ..errors import connection_error, id_lookup_pending
 
 router = APIRouter(prefix="/events", tags=["Events"])
 POSTER_MAX_BYTES = 1_000_000
@@ -35,16 +39,23 @@ def validate_poster(poster: UploadFile) -> bytes:
     return data
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(id_lookup_pending)])
 async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
-    tags: Annotated[list[TagName] | None, Query()] = None,
-    org: Annotated[str | None, Query(max_length=200)] = None,
+    tag_ids: Annotated[list[TagID] | None, Query()] = None,
+    org_id: Annotated[OrgID | None, Query()] = None,
 ):
+    # TODO: Update the handwritten event filters to use tag_ids and org_id, then remove the dependency.
     current_time = datetime.now(timezone.utc)
-    # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event listing is not implemented.")
-
+    # Recall that we want to be able to filter on name (search)
+    # Filter on tags
+    # Sort by events that happen after the current time
+    # Sort in ascending order by event date
+    try:
+        res = await get_events(name, tags, current_time)
+    except Exception:
+        connection_error()
+    return res
 
 @router.post("", status_code=201)
 async def create_event(
@@ -52,20 +63,21 @@ async def create_event(
     name: Annotated[str, Form(max_length=200)],
     poster: Annotated[UploadFile, File()],
     event_date: Annotated[datetime, Form()],
-    tags: Annotated[list[TagName] | None, Form()] = None,
-    org_name: Annotated[str | None, Form(max_length=200)] = None,
+    requested_tag_ids: Annotated[list[TagID] | None, Form(alias="tag_ids")] = None,
+    org_id: Annotated[OrgID | None, Form()] = None,
 ):
+    # TODO: Wire the submitted tag IDs and org_id into the handwritten event creation logic.
     poster_bytes = await run_in_threadpool(validate_poster, poster)
     event_id = uuid4()
     creation_date = datetime.now(timezone.utc)
     # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event creation is not implemented.")
+
 
 
 @router.delete("", status_code=204)
 async def delete_events(data: EventIDs, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event deletion is not implemented.")
+    pass
 
 
 @router.patch("/{event_id}")
@@ -78,16 +90,15 @@ async def update_event(
 ):
     poster_bytes = await run_in_threadpool(validate_poster, poster) if poster is not None else None
     # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event updates are not implemented.")
 
 
 @router.post("/{event_id}/tags", status_code=201)
-async def add_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
+async def add_event_tags(event_id: UUID, data: TagIDs, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event tag creation is not implemented.")
+    pass
 
 
 @router.delete("/{event_id}/tags", status_code=204)
-async def delete_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
+async def delete_event_tags(event_id: UUID, data: TagIDs, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Event tag deletion is not implemented.")
+    pass
