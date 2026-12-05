@@ -30,6 +30,7 @@ CREATE TABLE Events (
     CONSTRAINT fk_event_creator
     FOREIGN KEY (event_creator)
     REFERENCES Users(user_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE Reports (
@@ -41,10 +42,12 @@ CREATE TABLE Reports (
     user_id varchar(36),
     CONSTRAINT fk_report_event
     FOREIGN KEY (event_id)
-    REFERENCES Events(event_id),
+    REFERENCES Events(event_id)
+    ON DELETE SET NULL,
     CONSTRAINT fk_report_user
     FOREIGN KEY (user_id)
     REFERENCES Users(user_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE Feedback (
@@ -56,10 +59,12 @@ CREATE TABLE Feedback (
     user_id varchar(36),
     CONSTRAINT fk_feedback_event
     FOREIGN KEY (event_id)
-    REFERENCES Events(event_id),
+    REFERENCES Events(event_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_feedback_user
     FOREIGN KEY (user_id)
     REFERENCES Users(user_id)
+    ON DELETE SET NULL
 );
 
 -- Create tables (relationship)
@@ -68,10 +73,12 @@ CREATE TABLE OrgTags (
     org_id varchar(36) NOT NULL,
     CONSTRAINT fk_orgtag_tag
     FOREIGN KEY (tag_id)
-    REFERENCES Tags(tag_id),
+    REFERENCES Tags(tag_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_orgtag_org
     FOREIGN KEY (org_id)
     REFERENCES Orgs(org_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE UserInterests (
@@ -79,10 +86,12 @@ CREATE TABLE UserInterests (
     tag_id varchar(36) NOT NULL,
     CONSTRAINT fk_userinterests_tag
     FOREIGN KEY (tag_id)
-    REFERENCES Tags(tag_id),
+    REFERENCES Tags(tag_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_userinterests_user
     FOREIGN KEY (user_id)
     REFERENCES Users(user_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE EventTags (
@@ -90,10 +99,12 @@ CREATE TABLE EventTags (
     event_id varchar(36) NOT NULL,
     CONSTRAINT fk_eventtags_tag
     FOREIGN KEY (tag_id)
-    REFERENCES Tags(tag_id),
+    REFERENCES Tags(tag_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_eventtags_event
     FOREIGN KEY (event_id)
     REFERENCES Events(event_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE SavedEvents (
@@ -101,10 +112,12 @@ CREATE TABLE SavedEvents (
     event_id varchar(36) NOT NULL,
     CONSTRAINT fk_savedevents_user
     FOREIGN KEY (user_id)
-    REFERENCES Users(user_id),
+    REFERENCES Users(user_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_savedevents_event
     FOREIGN KEY (event_id)
     REFERENCES Events(event_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE OrgEvents (
@@ -112,10 +125,12 @@ CREATE TABLE OrgEvents (
     event_id varchar(36) NOT NULL,
     CONSTRAINT fk_orgevents_org
     FOREIGN KEY (org_id)
-    REFERENCES Orgs(org_id),
+    REFERENCES Orgs(org_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_orgevents_event
     FOREIGN KEY (event_id)
     REFERENCES Events(event_id)
+    ON DELETE CASCADE
 );
 
 CREATE TABLE OrgAdmins (
@@ -123,8 +138,10 @@ CREATE TABLE OrgAdmins (
     org_id varchar(36) NOT NULL,
     CONSTRAINT fk_orgadmins_org
     FOREIGN KEY (org_id)
-    REFERENCES Orgs(org_id),
+    REFERENCES Orgs(org_id)
+    ON DELETE CASCADE,
     CONSTRAINT fk_orgadmins_user
     FOREIGN KEY (user_id)
     REFERENCES Users(user_id)
+    ON DELETE CASCADE
 );
