@@ -16,24 +16,24 @@ class UpdateOrg(RequestBody):
 
 
 @router.get("/{org_name}/events")
-def list_org_events(org_name: OrgName, user_id: CurrentUser):
+async def list_org_events(org_name: OrgName, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Organization event listing is not implemented.")
 
 
 @router.delete("/{org_name}/events", status_code=204)
-def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentUser):
+async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Removing organization event links is not implemented.")
 
 
 @router.patch("/{org_name}")
-def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
+async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Organization updates are not implemented.")
 
 
 @router.delete("/{org_name}", status_code=204)
-def delete_org(org_name: OrgName, user_id: CurrentUser):
+async def delete_org(org_name: OrgName, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Organization deletion is not implemented.")

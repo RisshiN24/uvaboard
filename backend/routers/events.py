@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from PIL import Image, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
 
 from ..schemas import EventIDs, TagName, TagNames
 from ..security import CurrentUser
@@ -35,7 +36,7 @@ def validate_poster(poster: UploadFile) -> bytes:
 
 
 @router.get("")
-def list_events(
+async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
     tags: Annotated[list[TagName] | None, Query()] = None,
     org: Annotated[str | None, Query(max_length=200)] = None,
@@ -46,7 +47,7 @@ def list_events(
 
 
 @router.post("", status_code=201)
-def create_event(
+async def create_event(
     user_id: CurrentUser,
     name: Annotated[str, Form(max_length=200)],
     poster: Annotated[UploadFile, File()],
@@ -54,7 +55,7 @@ def create_event(
     tags: Annotated[list[TagName] | None, Form()] = None,
     org_name: Annotated[str | None, Form(max_length=200)] = None,
 ):
-    poster_bytes = validate_poster(poster)
+    poster_bytes = await run_in_threadpool(validate_poster, poster)
     event_id = uuid4()
     creation_date = datetime.now(timezone.utc)
     # TODO: See planning-backend.md for DB checks and logic.
@@ -62,31 +63,31 @@ def create_event(
 
 
 @router.delete("", status_code=204)
-def delete_events(data: EventIDs, user_id: CurrentUser):
+async def delete_events(data: EventIDs, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Event deletion is not implemented.")
 
 
 @router.patch("/{event_id}")
-def update_event(
+async def update_event(
     event_id: UUID,
     user_id: CurrentUser,
     name: Annotated[str | None, Form(max_length=200)] = None,
     poster: Annotated[UploadFile | None, File()] = None,
     event_date: Annotated[datetime | None, Form()] = None,
 ):
-    poster_bytes = validate_poster(poster) if poster is not None else None
+    poster_bytes = await run_in_threadpool(validate_poster, poster) if poster is not None else None
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Event updates are not implemented.")
 
 
 @router.post("/{event_id}/tags", status_code=201)
-def add_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
+async def add_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Event tag creation is not implemented.")
 
 
 @router.delete("/{event_id}/tags", status_code=204)
-def delete_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
+async def delete_event_tags(event_id: UUID, data: TagNames, user_id: CurrentUser):
     # TODO: See planning-backend.md for DB checks and logic.
     raise HTTPException(501, "Event tag deletion is not implemented.")
