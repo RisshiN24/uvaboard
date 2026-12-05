@@ -1,5 +1,18 @@
 import mysql.connector
 
+from .config import db_config
+
+async def create_user(user_id, name, email, creation_date, hashed_password):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "INSERT INTO Users (user_id, full_name, email, hashed_password, creation_date) VALUES (%s, %s, %s, %s, %s)"
+            try:
+                await cur.execute(query, (user_id, name, email, hashed_password, creation_date))
+                await cnx.commit()
+            except mysql.connector.Error:
+                raise Exception
+
+
 async def find_created_events(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
@@ -64,6 +77,18 @@ async def delete_saved_events(user_id, event_ids):
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
+
+async def create_interests(user_id, tag_ids):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "INSERT INTO UserInterests (user_id, tag_id) VALUES (%s, %s)"
+            try:
+                for tag_id in tag_ids:
+                    await cur.execute(query, (user_id, tag_id))
+                await cnx.commit()
+            except mysql.connector.Error:
+                raise Exception
+
 
 async def find_interests(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
