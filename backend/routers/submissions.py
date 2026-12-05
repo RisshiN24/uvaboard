@@ -7,6 +7,7 @@ from pydantic import Field
 
 from ..schemas import RequestBody, ShortText
 from ..security import OptionalUser, unauthorized
+from ..db.submissions import create_feedback, create_report
 
 router = APIRouter(tags=["Feedback and reports"])
 

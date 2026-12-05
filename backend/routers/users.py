@@ -4,8 +4,8 @@ from fastapi import APIRouter, HTTPException
 
 from ..schemas import EventIDs, Name, RequestBody, TagNames
 from ..security import CurrentUser
-from ..users import find_created_events, find_saved_events, check_event, create_saved_events, delete_saved_events, find_interests
-from ..auth import check_tag, create_interests
+from ..db.users import find_created_events, find_saved_events, check_event, create_saved_events, delete_saved_events, find_interests
+from ..db.auth import check_tag, create_interests
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -64,7 +64,6 @@ async def remove_saved_events(data: EventIDs, user_id: CurrentUser):
         except Exception:
             raise HTTPException(500, "Connection issue.")
     
-    # Now that all of these are proper, we can add to SavedEvents
     try:
         await delete_saved_events(user_id, event_ids)
     except Exception:
