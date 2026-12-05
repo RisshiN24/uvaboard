@@ -39,8 +39,10 @@ async def create_feedback(data: Feedback, actor_id: OptionalUser):
     check_submitter(data.user_id, actor_id)
     feedback_id = uuid4()
     submit_date = datetime.now(timezone.utc)
-    # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Feedback submission is not implemented.")
+    try:
+        await create_feedback(feedback_id, data.content, data.stars, submit_date, data.event_id, data.user_id)
+    except Exception:
+        raise HTTPException(500, "Connection issue.")
 
 
 @router.post("/reports", status_code=201)
@@ -48,5 +50,7 @@ async def create_report(data: Report, actor_id: OptionalUser):
     check_submitter(data.user_id, actor_id)
     report_id = uuid4()
     submit_date = datetime.now(timezone.utc)
-    # TODO: See planning-backend.md for DB checks and logic.
-    raise HTTPException(501, "Report submission is not implemented.")
+    try:
+        await create_report(report_id, data.notes, data.category, submit_date, data.event_id, data.user_id)
+    except Exception:
+        raise HTTPException(500, "Connection issue.")

@@ -1,3 +1,23 @@
 import mysql.connector
 
-# TODO: See planning-backend.md for DB checks and logic.
+create_feedback(feedback_id, notes, stars, submit_date, user_id = None, event_id = None):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "INSERT INTO Feedback (feedback_id, notes, stars, submit_date, event_id, user_id) VALUES (%s, %s, %s, %s, %s, %s)"
+            try:
+                # Event ID and user ID could be None -> NULL in the DB
+                await cur.execute(query, (feedback_id, notes, stars, submit_date, event_id, user_id))
+                cnx.commit()
+            except mysql.connector.Error:
+                raise Exception
+
+create_report(report_id, notes, category, submit_date, user_id = None, event_id = None):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "INSERT INTO Reports (report_id, notes, category, submit_date, event_id, user_id) VALUES (%s, %s, %s, %s, %s, %s)"
+            try:
+                # Event ID and user ID could be None -> NULL in the DB
+                await cur.execute(query, (report_id, notes, category, submit_date, event_id, user_id))
+                cnx.commit()
+            except mysql.connector.Error:
+                raise Exception
