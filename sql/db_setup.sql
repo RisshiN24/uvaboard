@@ -17,7 +17,7 @@ CREATE TABLE Tags (
 
 CREATE TABLE Orgs (
     org_id varchar(36) PRIMARY KEY, -- created using uuid() 
-    org_name varchar(200) NOT NULL, 
+    org_name varchar(200) UNIQUE NOT NULL, 
     uva_status boolean NOT NULL,
     creation_date datetime NOT NULL
 );
@@ -27,6 +27,9 @@ CREATE TABLE Events (
     event_name varchar(200) NOT NULL, 
     creation_date datetime NOT NULL,
     event_date datetime NOT NULL
+    CONSTRAINT fk_event_creator
+    FOREIGN KEY (event_creator)
+    REFERENCES Users(user_id)
 );
 
 CREATE TABLE Reports (
@@ -89,17 +92,6 @@ CREATE TABLE EventTags (
     FOREIGN KEY (tag_id)
     REFERENCES Tags(tag_id),
     CONSTRAINT fk_eventtags_event
-    FOREIGN KEY (event_id)
-    REFERENCES Events(event_id)
-);
-
-CREATE TABLE CreatedEvents (
-    user_id varchar(36) NOT NULL,
-    event_id varchar(36) NOT NULL,
-    CONSTRAINT fk_createdevents_user
-    FOREIGN KEY (user_id)
-    REFERENCES Users(user_id),
-    CONSTRAINT fk_createdevents_event
     FOREIGN KEY (event_id)
     REFERENCES Events(event_id)
 );
