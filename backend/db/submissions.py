@@ -7,7 +7,7 @@ create_feedback(feedback_id, notes, stars, submit_date, user_id = None, event_id
             try:
                 # Event ID and user ID could be None -> NULL in the DB
                 await cur.execute(query, (feedback_id, notes, stars, submit_date, event_id, user_id))
-                cnx.commit()
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
@@ -18,6 +18,6 @@ create_report(report_id, notes, category, submit_date, user_id = None, event_id 
             try:
                 # Event ID and user ID could be None -> NULL in the DB
                 await cur.execute(query, (report_id, notes, category, submit_date, event_id, user_id))
-                cnx.commit()
+                await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
