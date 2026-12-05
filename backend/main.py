@@ -1,6 +1,13 @@
 from fastapi import FastAPI
 
+from .routers import auth, events, orgs, submissions, users
+
 app = FastAPI(title="UVABoard API")
+app.include_router(auth.router)
+app.include_router(events.router)
+app.include_router(orgs.router)
+app.include_router(submissions.router)
+app.include_router(users.router)
 
 
 @app.get("/")
