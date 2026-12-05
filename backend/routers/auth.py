@@ -6,6 +6,7 @@ from pydantic import EmailStr, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from ..db.auth import check_tag, create_interests, create_user, get_user_hashed_password
+from ..errors import connection_error
 from ..schemas import Name, RequestBody, TagName
 from ..security import hash_password, issue_access_token, unauthorized, verify_password
 
@@ -36,7 +37,7 @@ async def login(data: Login) -> dict[str, str]:
     try:
         user_id, stored_hash = await get_user_hashed_password(data.email)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     if not await run_in_threadpool(verify_password, data.password.get_secret_value(), stored_hash):
         raise unauthorized("Invalid email or password.")
     return issue_access_token(user_id)
@@ -57,13 +58,13 @@ async def signup(data: Signup) -> dict[str, str]:
                 raise HTTPException(404, "Not all tags provided are proper.")
             tag_ids.add(tag_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     # Now, once all tag_ids are collected, we can actually create the user and create user interests
     # We can only create interests after the user has been created
     try:
         await create_user(user_id, data.name, data.email, creation_date, data.hashed_password)
         await create_interests(user_id, tag_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     return issue_access_token(user_id)

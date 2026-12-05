@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
+from ..errors import connection_error
 from ..schemas import EventIDs, Name, RequestBody, TagNames
 from ..security import CurrentUser
 from ..db.users import find_created_events, find_saved_events, check_event, create_saved_events, delete_saved_events, find_interests
@@ -19,7 +20,7 @@ async def list_created_events(user_id: CurrentUser):
     try:
         res = await find_created_events(user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     return res
 
 
@@ -28,7 +29,7 @@ async def list_saved_events(user_id: CurrentUser):
     try:
         res = await find_saved_events(user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     return res
 
 
@@ -43,13 +44,13 @@ async def save_events(data: EventIDs, user_id: CurrentUser):
                 raise HTTPException(404, "Not all events provided are proper.")
             event_ids.add(event_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     
     # Now that all of these are proper, we can add to SavedEvents
     try:
         await create_saved_events(user_id, event_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 @router.delete("/me/saved-events", status_code=204)
 async def remove_saved_events(data: EventIDs, user_id: CurrentUser):
@@ -62,12 +63,12 @@ async def remove_saved_events(data: EventIDs, user_id: CurrentUser):
                 raise HTTPException(404, "Not all events provided are proper.")
             event_ids.add(event_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     
     try:
         await delete_saved_events(user_id, event_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 @router.get("/me/interests")
@@ -75,7 +76,7 @@ async def list_interests(user_id: CurrentUser):
     try:
         res = await find_interests(user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     return res
 
 
@@ -90,11 +91,11 @@ async def add_interests(data: TagNames, user_id: CurrentUser):
                 raise HTTPException(404, "Not all tags provided are proper.")
             tag_ids.add(tag_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     try:
         await create_interests(user_id, event_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 @router.delete("/me/interests", status_code=204)
@@ -108,11 +109,11 @@ async def delete_interests(data: TagNames, user_id: CurrentUser):
                 raise HTTPException(404, "Not all tags provided are proper.")
             tag_ids.add(tag_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     try:
         await delete_interests(user_id, tag_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 @router.get("/me/orgs")
@@ -120,7 +121,7 @@ async def list_administered_orgs(user_id: CurrentUser):
     try:
         res = await find_administered_orgs(user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     return res
 
 
@@ -131,7 +132,7 @@ async def update_user(user_id: UUID, data: UpdateUser, actor_id: CurrentUser):
     try:
         await update_user_data(user_id, data.name)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 @router.delete("/{user_id}", status_code=204)
@@ -144,4 +145,4 @@ async def delete_user(user_id: UUID, actor_id: CurrentUser):
     try:
         await delete_user_data(user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()

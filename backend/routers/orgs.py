@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path
 from pydantic import StrictBool
 
+from ..errors import connection_error
 from ..schemas import EventIDs, Name, RequestBody
 from ..security import CurrentUser
 
@@ -24,7 +25,7 @@ async def list_org_events(org_name: OrgName, user_id: CurrentUser):
     try:
         org_id = await get_org_id(org_name)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if org_id is None:
         raise HTTPException(404, "Org presented is not valid.")
@@ -33,7 +34,7 @@ async def list_org_events(org_name: OrgName, user_id: CurrentUser):
     try:
         admin_status = await is_org_admin(user_id, org_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if not admin_status:
         raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
@@ -42,7 +43,7 @@ async def list_org_events(org_name: OrgName, user_id: CurrentUser):
     try:
         res = await get_org_events(org_id)
     except:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
     return res
 
 
@@ -51,7 +52,7 @@ async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentU
     try:
         org_id = await get_org_id(org_name)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if org_id is None:
         raise HTTPException(404, "Org presented is not valid.")
@@ -60,7 +61,7 @@ async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentU
     try:
         admin_status = await is_org_admin(user_id, org_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if not admin_status:
         raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
@@ -75,12 +76,12 @@ async def unlink_org_events(org_name: OrgName, data: EventIDs, user_id: CurrentU
                 raise HTTPException(404, "Not all events provided are proper.")
             event_ids.add(event_id)
         except Exception:
-            raise HTTPException(500, "Connection issue.")
+            raise connection_error()
     
     try:
         await unlink_org_events(org_id, event_ids)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 
@@ -89,7 +90,7 @@ async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
     try:
         org_id = await get_org_id(org_name)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if org_id is None:
         raise HTTPException(404, "Org presented is not valid.")
@@ -98,7 +99,7 @@ async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
     try:
         admin_status = await is_org_admin(user_id, org_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if not admin_status:
         raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
@@ -107,7 +108,7 @@ async def update_org(org_name: OrgName, data: UpdateOrg, user_id: CurrentUser):
     try:
         await delete_org(org_id, data.name, data.uva_status)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 @router.delete("/{org_name}", status_code=204)
 async def delete_org(org_name: OrgName, user_id: CurrentUser):
@@ -115,7 +116,7 @@ async def delete_org(org_name: OrgName, user_id: CurrentUser):
     try:
         org_id = await get_org_id(org_name)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if org_id is None:
         raise HTTPException(404, "Org presented is not valid.")
@@ -124,7 +125,7 @@ async def delete_org(org_name: OrgName, user_id: CurrentUser):
     try:
         admin_status = await is_org_admin(user_id, org_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
     if not admin_status:
         raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
@@ -133,6 +134,6 @@ async def delete_org(org_name: OrgName, user_id: CurrentUser):
     try:
         await delete_org(org_id)
     except:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 

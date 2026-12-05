@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
+from ..errors import connection_error
 from ..schemas import RequestBody, ShortText
 from ..security import OptionalUser, unauthorized
 from ..db.submissions import create_feedback, create_report
@@ -43,7 +44,7 @@ async def create_feedback(data: Feedback, actor_id: OptionalUser):
     try:
         await create_feedback(feedback_id, data.content, data.stars, submit_date, data.event_id, data.user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
 
 
 @router.post("/reports", status_code=201)
@@ -54,4 +55,4 @@ async def create_report(data: Report, actor_id: OptionalUser):
     try:
         await create_report(report_id, data.notes, data.category, submit_date, data.event_id, data.user_id)
     except Exception:
-        raise HTTPException(500, "Connection issue.")
+        raise connection_error()
