@@ -1,7 +1,19 @@
-import mysql.connector
+import mysql.connector.aio
+from .config import db_config
+
+async def db_list_orgs():
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "SELECT * FROM Orgs"
+            try:
+                await cur.execute(query)
+                res = await cur.fetchall()
+            except mysql.connector.Error:
+                raise Exception
+            return res
 
 # TODO: See planning-backend.md for DB checks and logic.
-async def get_org_id(org_name):
+async def db_get_org_id(org_name):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             query = "SELECT org_id FROM Orgs WHERE org_name = %s"
@@ -12,7 +24,7 @@ async def get_org_id(org_name):
                 raise Exception
             return res
 
-async def is_org_admin(user_id, org_id):
+async def db_is_org_admin(user_id, org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             query = "SELECT * FROM OrgAdmins WHERE org_id = %s AND user_id = %s"
@@ -26,12 +38,12 @@ async def is_org_admin(user_id, org_id):
             else:
                 return False
 
-async def delete_org(org_id, name = None, uva_status = None):
+async def db_update_org(org_id, name = None, uva_status = None):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             attr_queries = {
-                "name": "DELETE FROM Orgs SET name = %s WHERE org_id = %d",
-                "uva_status": "DELETE FROM Orgs SET uva_status = %s WHERE org_id = %d"
+                "name": "UPDATE Orgs SET name = %s WHERE org_id = %d",
+                "uva_status": "UPDATE Orgs SET uva_status = %s WHERE org_id = %d"
             }
             try:
                 if name:
@@ -42,17 +54,18 @@ async def delete_org(org_id, name = None, uva_status = None):
             except mysql.connector.Error:
                 raise Exception
 
-async def update_org(org_id, name, uva_status):
+# TODO: Finish
+async def db_delete_org(org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
-            query = "UPDATE Orgs SET ... WHERE org_id = %s"
+            query = "DELETE FROM Org WHERE org_id = %s"
             try:
-                await cur.execute(query, (org_id))
+                await cur.execute(query, (org_id,))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
 
-async def get_org_events(org_id):
+async def db_get_org_events(org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             query = """
@@ -71,7 +84,7 @@ async def get_org_events(org_id):
             # res is a list, could be empty
             return res
 
-async def unlink_org_events(org_id, event_ids):
+async def db_unlink_org_events(org_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             query = "DELETE FROM OrgEvents WHERE org_id = %s AND event_id = %s"
@@ -81,4 +94,15 @@ async def unlink_org_events(org_id, event_ids):
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
-    
+
+# TODO: We should ideally support a link org events as well
+async def db_link_org_events(org_id, event_ids):
+    async with await mysql.connector.aio.connect(**db_config) as cnx:
+        async with await cnx.cursor() as cur:
+            query = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
+            try:
+                for event_id in event_ids:
+                    await cur.execute(query, (org_id, event_id))
+                await cnx.commit()
+            except mysql.connector.Error:
+                raise Exception
