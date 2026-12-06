@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from pydantic import BaseModel
 
 from .routers import auth, events, orgs, submissions, tags, users
 
@@ -11,6 +12,10 @@ app.include_router(tags.router)
 app.include_router(users.router)
 
 
-@app.get("/")
+class APIInfo(BaseModel):
+    message: str
+
+
+@app.get("/", response_model=APIInfo)
 async def root():
     return {"message": "UVABoard API"}
