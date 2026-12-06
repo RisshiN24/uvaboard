@@ -28,7 +28,7 @@ async def db_is_org_admin(user_id, org_id):
         async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM OrgAdmins WHERE org_id = %s AND user_id = %s"
             try:
-                await cur.execute(query, (org_id, user_id))
+                await cur.execute(query, (str(org_id), str(user_id)))
                 res = await cur.fetchone()
             except mysql.connector.Error:
                 raise Exception
@@ -46,9 +46,9 @@ async def db_update_org(org_id, name = None, uva_status = None):
             }
             try:
                 if name:
-                    await cur.execute(attr_queries["name"], (name, org_id))
+                    await cur.execute(attr_queries["name"], (name, str(org_id)))
                 if uva_status:
-                    await cur.execute(attr_queries["uva_status"], (uva_status, org_id))
+                    await cur.execute(attr_queries["uva_status"], (uva_status, str(org_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -58,7 +58,7 @@ async def db_delete_org(org_id):
         async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM Org WHERE org_id = %s"
             try:
-                await cur.execute(query, (org_id,))
+                await cur.execute(query, (str(org_id),))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -75,7 +75,7 @@ async def db_get_org_events(org_id):
                     ON Events.event_id = org_event_ids.event_id
             """
             try:
-                await cur.execute(query, (org_id,))
+                await cur.execute(query, (str(org_id),))
                 res = await cur.fetchall()
             except mysql.connector.Error:
                 raise Exception
@@ -88,7 +88,7 @@ async def db_unlink_org_events(org_id, event_ids):
             query = "DELETE FROM OrgEvents WHERE org_id = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
-                    await cur.execute(query, (org_id, event_id))
+                    await cur.execute(query, (str(org_id), str(event_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -99,7 +99,7 @@ async def db_link_org_events(org_id, event_ids):
             query = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
             try:
                 for event_id in event_ids:
-                    await cur.execute(query, (org_id, event_id))
+                    await cur.execute(query, (str(org_id), str(event_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception

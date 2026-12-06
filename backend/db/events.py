@@ -9,7 +9,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
             if event_id:
                 query = "SELECT * FROM Events WHERE event_id = %s"
                 try:
-                    await cur.execute(query, (event_id,))
+                    await cur.execute(query, (str(event_id),))
                     event = await cur.fetchone()
                     return event
                 except mysql.connector.Error:
@@ -34,7 +34,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
-                            await cur.execute(query, (tag_id, current_time, "%"+name+"%"))
+                            await cur.execute(query, (str(tag_id), current_time, "%"+name+"%"))
                             res = await cur.fetchall()
                             final.extend(res)
                     # Case 2
@@ -64,7 +64,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
-                            await cur.execute(query, (tag_id, current_time))
+                            await cur.execute(query, (str(tag_id), current_time))
                             res = await cur.fetchall()
                             final.extend(res)
                     # Case 4
@@ -89,11 +89,11 @@ async def db_create_event(event_id, name, poster, event_date, creation_date, use
             query2 = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
             query3 = "INSERT INTO EventTags (event_id, tag_id) VALUES (%s, %s)"
             try:
-                await cur.execute(query1, (event_id, name, poster, creation_date, event_date, user_id))
+                await cur.execute(query1, (str(event_id), name, poster, creation_date, event_date, str(user_id)))
                 if org_id:
-                    await cur.execute(query2, (org_id, event_id))
+                    await cur.execute(query2, (str(org_id), str(event_id)))
                 for tag_id in requested_tag_ids:
-                    await cur.execute(query3, (event_id, tag_id))
+                    await cur.execute(query3, (str(event_id), str(tag_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -104,7 +104,7 @@ async def db_delete_events(user_id, event_ids):
             query = "DELETE FROM Events WHERE event_creator = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
-                    await cur.execute(query, (user_id, event_id))
+                    await cur.execute(query, (str(user_id), str(event_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -119,19 +119,19 @@ async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remov
             }
             try:
                 if name:
-                    await cur.execute(attr_queries["name"], (name, event_id))
+                    await cur.execute(attr_queries["name"], (name, str(event_id)))
                 if poster:
-                    await cur.execute(attr_queries["poster"], (poster, event_id))
+                    await cur.execute(attr_queries["poster"], (poster, str(event_id)))
                 if event_date:
-                    await cur.execute(attr_queries["event_date"], (event_date, event_id))
+                    await cur.execute(attr_queries["event_date"], (event_date, str(event_id)))
                 if add_tag_ids:
                     query = "INSERT INTO EventTags (event_id, tag_id) VALUES (%s, %s)"
                     for tag_id in add_tag_ids:
-                        await cur.execute(query, (event_id, tag_id))
+                        await cur.execute(query, (str(event_id), str(tag_id)))
                 if remove_tag_ids:
                     query = "DELETE FROM EventTags WHERE event_id = %s AND tag_id = %s"
                     for tag_id in remove_tag_ids:
-                        await cur.execute(query, (event_id, tag_id))
+                        await cur.execute(query, (str(event_id), str(tag_id)))
                 await cnx.commit()
             except mysql.connector.Error:
                 raise Exception
@@ -142,7 +142,7 @@ async def db_check_event(event_id):
         async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT event_id FROM Events WHERE event_id = %s"
             try:
-                await cur.execute(query, (event_id,))
+                await cur.execute(query, (str(event_id),))
                 res = await cur.fetchone()
             except mysql.connector.Error:
                 raise Exception

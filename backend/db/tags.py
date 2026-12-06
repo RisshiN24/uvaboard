@@ -19,7 +19,7 @@ async def db_check_tag(tag_id):
         async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT tag_id FROM Tags WHERE tag_id = %s"
             try:
-                await cur.execute(query, (tag_id,))
+                await cur.execute(query, (str(tag_id),))
                 res = await cur.fetchone()
             except mysql.connector.Error:
                 raise Exception
