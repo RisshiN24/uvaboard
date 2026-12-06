@@ -12,7 +12,6 @@ async def db_list_orgs():
                 raise Exception
             return res
 
-# TODO: See planning-backend.md for DB checks and logic.
 async def db_get_org_id(org_name):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
@@ -54,7 +53,6 @@ async def db_update_org(org_id, name = None, uva_status = None):
             except mysql.connector.Error:
                 raise Exception
 
-# TODO: Finish
 async def db_delete_org(org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
@@ -95,7 +93,6 @@ async def db_unlink_org_events(org_id, event_ids):
             except mysql.connector.Error:
                 raise Exception
 
-# TODO: We should ideally support a link org events as well
 async def db_link_org_events(org_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
