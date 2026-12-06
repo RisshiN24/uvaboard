@@ -3,7 +3,7 @@ from .config import db_config
 
 async def db_list_orgs():
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM Orgs"
             try:
                 await cur.execute(query)
@@ -15,7 +15,7 @@ async def db_list_orgs():
 # TODO: See planning-backend.md for DB checks and logic.
 async def db_get_org_id(org_name):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT org_id FROM Orgs WHERE org_name = %s"
             try:
                 await cur.execute(query, (org_name,))
@@ -26,7 +26,7 @@ async def db_get_org_id(org_name):
 
 async def db_is_org_admin(user_id, org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM OrgAdmins WHERE org_id = %s AND user_id = %s"
             try:
                 await cur.execute(query, (org_id, user_id))
@@ -40,7 +40,7 @@ async def db_is_org_admin(user_id, org_id):
 
 async def db_update_org(org_id, name = None, uva_status = None):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             attr_queries = {
                 "name": "UPDATE Orgs SET name = %s WHERE org_id = %d",
                 "uva_status": "UPDATE Orgs SET uva_status = %s WHERE org_id = %d"
@@ -57,7 +57,7 @@ async def db_update_org(org_id, name = None, uva_status = None):
 # TODO: Finish
 async def db_delete_org(org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM Org WHERE org_id = %s"
             try:
                 await cur.execute(query, (org_id,))
@@ -67,7 +67,7 @@ async def db_delete_org(org_id):
 
 async def db_get_org_events(org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = """
                 WITH org_event_ids AS (
                     SELECT event_id FROM OrgEvents WHERE org_id = %s
@@ -86,7 +86,7 @@ async def db_get_org_events(org_id):
 
 async def db_unlink_org_events(org_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM OrgEvents WHERE org_id = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
@@ -98,7 +98,7 @@ async def db_unlink_org_events(org_id, event_ids):
 # TODO: We should ideally support a link org events as well
 async def db_link_org_events(org_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
             try:
                 for event_id in event_ids:

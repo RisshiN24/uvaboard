@@ -5,7 +5,7 @@ from .config import db_config
 
 async def db_get_events(name, tag_ids, current_time):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             final = []
             query = ""
             try:
@@ -76,7 +76,7 @@ async def db_get_events(name, tag_ids, current_time):
 
 async def db_create_event(event_id, name, poster, event_date, creation_date, user_id, requested_tag_ids, org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query1 = "INSERT INTO Events (event_id, event_name, poster, creation_date, event_date, event_creator) VALUES (%s, %s, %s, %s, %s, %s)"
             query2 = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
             query3 = "INSERT INTO EventTags (event_id, tag_id) VALUES (%s, %s)"
@@ -92,7 +92,7 @@ async def db_create_event(event_id, name, poster, event_date, creation_date, use
 
 async def db_delete_events(user_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM Events WHERE event_creator = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
@@ -103,7 +103,7 @@ async def db_delete_events(user_id, event_ids):
 
 async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remove_tag_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             attr_queries = {
                 "name": "UPDATE Events SET name = %s WHERE event_id = %d",
                 "poster": "UPDATE Events SET poster = %s WHERE event_id = %d",
@@ -131,7 +131,7 @@ async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remov
 
 async def db_check_event(event_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT event_id FROM Events WHERE event_id = %s"
             try:
                 await cur.execute(query, (event_id,))

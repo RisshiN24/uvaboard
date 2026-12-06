@@ -4,7 +4,7 @@ from .config import db_config
 
 async def db_create_user(user_id, name, email, creation_date, hashed_password):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "INSERT INTO Users (user_id, full_name, email, hashed_password, creation_date) VALUES (%s, %s, %s, %s, %s)"
             try:
                 await cur.execute(query, (user_id, name, email, hashed_password, creation_date))
@@ -15,7 +15,7 @@ async def db_create_user(user_id, name, email, creation_date, hashed_password):
 
 async def db_list_created_events(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM Events WHERE event_creator = %s"
             try:
                 await cur.execute(query, (user_id,))
@@ -28,7 +28,7 @@ async def db_list_created_events(user_id):
 async def db_list_saved_events(user_id):
     # First get all rows in SavedEvents that have user_id = user_id
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = """
                 WITH saved_event_ids AS (
                     SELECT event_id FROM SavedEvents WHERE user_id = %s
@@ -47,7 +47,7 @@ async def db_list_saved_events(user_id):
 
 async def db_save_events(user_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "INSERT INTO SavedEvents (user_id, event_id) VALUES (%s, %s)"
             try:
                 for event_id in event_ids:
@@ -58,7 +58,7 @@ async def db_save_events(user_id, event_ids):
 
 async def db_remove_saved_events(user_id, event_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM SavedEvents WHERE user_id = %s AND event_id = %s"
             try:
                 for event_id in event_ids:
@@ -69,7 +69,7 @@ async def db_remove_saved_events(user_id, event_ids):
 
 async def db_add_interests(user_id, tag_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "INSERT INTO UserInterests (user_id, tag_id) VALUES (%s, %s)"
             try:
                 for tag_id in tag_ids:
@@ -81,7 +81,7 @@ async def db_add_interests(user_id, tag_ids):
 
 async def db_list_interests(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT tag_id FROM UserInterests WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id,))
@@ -92,7 +92,7 @@ async def db_list_interests(user_id):
 
 async def db_delete_interests(user_id, tag_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM UserInterests WHERE user_id = %s AND tag_id = %s"
             try:
                 for tag_id in tag_ids:
@@ -103,7 +103,7 @@ async def db_delete_interests(user_id, tag_ids):
 
 async def db_list_administered_orgs(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = """
                 WITH adminstered_org_ids AS (
                     SELECT org_id FROM OrgAdmins WHERE = user_id = %s
@@ -121,7 +121,7 @@ async def db_list_administered_orgs(user_id):
 
 async def db_get_user(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM Users WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id,))
@@ -132,7 +132,7 @@ async def db_get_user(user_id):
 
 async def db_update_user(user_id, name):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "UPDATE Users SET full_name = %s WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id, name))
@@ -142,7 +142,7 @@ async def db_update_user(user_id, name):
 
 async def db_delete_user(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor() as cur:
+        async with await cnx.cursor(dictionary=True) as cur:
             query = "DELETE FROM Users WHERE user_id = %s"
             try:
                 await cur.execute(query, (user_id,))
