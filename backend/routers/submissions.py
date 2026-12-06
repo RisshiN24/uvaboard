@@ -2,10 +2,10 @@ from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import Field
 
-from ..errors import connection_error
+from ..errors import account_mismatch, connection_error
 from ..schemas import RequestBody, ShortText
 from ..security import OptionalUser, unauthorized
 from ..db.submissions import db_create_feedback, db_create_report
@@ -33,7 +33,7 @@ def check_submitter(user_id: UUID | None, actor_id: UUID | None) -> None:
         if actor_id is None:
             raise unauthorized()
         if user_id != actor_id:
-            raise HTTPException(403, "You can only submit under your own user ID.")
+            raise account_mismatch()
 
 
 @router.post("/feedback", status_code=201)

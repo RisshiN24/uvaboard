@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, HTTPException
+from fastapi import APIRouter, Path
 from pydantic import Field, StrictBool
 
-from ..errors import connection_error, id_lookup_pending
+from ..errors import connection_error, event_not_found, org_admin_required
 from ..schemas import EventIDs, Name, OrgID, RequestBody
 from ..security import CurrentUser
 
@@ -40,8 +40,8 @@ async def list_orgs() -> list[OrgDetails]:
     return res
 
 
-@router.get("/{org_id}/events", dependencies=[Depends(id_lookup_pending)])
-async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):   
+@router.get("/{org_id}/events")
+async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
     # Verify org admin status
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
@@ -49,64 +49,65 @@ async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
         raise connection_error()
 
     if not admin_status:
-        raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
-    
+        raise org_admin_required()
+
     # Get the org events from OrgEvents
     try:
         res = await db_get_org_events(org_id)
-    except:
+    except Exception:
         raise connection_error()
     return res
 
 
 @router.delete("/{org_id}/events", status_code=204)
-async def unlink_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):    
+async def unlink_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
     except Exception:
         raise connection_error()
-    
+
     if not admin_status:
-        raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
-    
+        raise org_admin_required()
+
     for event_id in data.event_ids:
         try:
             found_event_id = await db_check_event(event_id)
-            if found_event_id is None:
-                raise HTTPException(404, "Not all events provided are proper.")
         except Exception:
             raise connection_error()
-    
+        if found_event_id is None:
+            raise event_not_found()
+
     try:
         await db_unlink_org_events(org_id, data.event_ids)
     except Exception:
         raise connection_error()
 
+
 @router.post("/{org_id}/events", status_code=204)
-async def link_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):    
+async def link_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
     except Exception:
         raise connection_error()
-    
+
     if not admin_status:
-        raise HTTPException(403, "Forbidden - you are not an admin.")
-    
+        raise org_admin_required()
+
     for event_id in data.event_ids:
         try:
             found_event_id = await db_check_event(event_id)
-            if found_event_id is None:
-                raise HTTPException(404, "Not all events provided are proper.")
         except Exception:
             raise connection_error()
-    
+        if found_event_id is None:
+            raise event_not_found()
+
     try:
         await db_link_org_events(org_id, data.event_ids)
     except Exception:
         raise connection_error()
 
 
-@router.patch("/{org_id}", dependencies=[Depends(id_lookup_pending)])
+@router.patch("/{org_id}")
 async def update_org(org_id: OrgIDPath, data: UpdateOrg, user_id: CurrentUser):
     # Verify org admin status
     try:
@@ -115,15 +116,16 @@ async def update_org(org_id: OrgIDPath, data: UpdateOrg, user_id: CurrentUser):
         raise connection_error()
 
     if not admin_status:
-        raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
-    
+        raise org_admin_required()
+
     # If admin, then proceed with the update
     try:
         await db_update_org(org_id, data.name, data.uva_status)
     except Exception:
         raise connection_error()
 
-@router.delete("/{org_id}", status_code=204, dependencies=[Depends(id_lookup_pending)])
+
+@router.delete("/{org_id}", status_code=204)
 async def delete_org(org_id: OrgIDPath, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
@@ -131,10 +133,10 @@ async def delete_org(org_id: OrgIDPath, user_id: CurrentUser):
         raise connection_error()
 
     if not admin_status:
-        raise HTTPException(403, "Forbidden from deleting this org - you are not an admin.")
-    
+        raise org_admin_required()
+
     # Delete now that authorization is complete
     try:
         await db_delete_org(org_id)
-    except:
+    except Exception:
         raise connection_error()

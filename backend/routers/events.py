@@ -3,7 +3,7 @@ from io import BytesIO
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
@@ -13,7 +13,7 @@ from ..db.tags import db_check_tag
 
 from ..schemas import EventIDs, OrgID, TagID
 from ..security import CurrentUser
-from ..errors import connection_error, id_lookup_pending
+from ..errors import connection_error, event_not_found, org_admin_required, tag_not_found
 
 router = APIRouter(prefix="/events", tags=["Events"])
 POSTER_MAX_BYTES = 1_000_000
@@ -22,7 +22,7 @@ POSTER_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
 def validate_poster(poster: UploadFile) -> bytes:
     data = poster.file.read(POSTER_MAX_BYTES + 1)
     if len(data) > POSTER_MAX_BYTES:
-        raise HTTPException(413, "Poster must be 1 MB (1,000,000 bytes) or smaller.")
+        raise HTTPException(413, "Poster must be at most 1 MB.")
     expected_format = POSTER_FORMATS.get(poster.content_type or "")
     if expected_format is None:
         raise HTTPException(415, "Poster must be a JPEG or PNG image.")
@@ -33,9 +33,9 @@ def validate_poster(poster: UploadFile) -> bytes:
             else:
                 image.load()
     except UnidentifiedImageError as exc:
-        raise HTTPException(415, "Poster contents must match the declared image type.") from exc
+        raise HTTPException(415, "Poster does not match its declared type.") from exc
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
-        raise HTTPException(422, "Poster contains invalid image data.") from exc
+        raise HTTPException(422, "Invalid poster image.") from exc
     return data
 
 
@@ -48,8 +48,7 @@ async def list_events(
     try:
         res = await db_get_events(name, tag_ids, current_time)
     except Exception:
-        connection_error()
-    # TODO: review unbound issue
+        raise connection_error()
     return res
 
 
@@ -71,19 +70,20 @@ async def create_event(
         if org_id:
             admin_status = await db_is_org_admin(user_id, org_id)
             if not admin_status:
-                raise HTTPException(403, "Not authorized to link this event to specified org.")
+                raise org_admin_required()
         if requested_tag_ids:
             for tag_id in requested_tag_ids:
                 found_tag_id = await db_check_tag(tag_id)
                 if found_tag_id is None:
-                    raise HTTPException(404, "Not all tags provided are proper.")
-            
+                    raise tag_not_found()
+
         # If requested tag_ids and org_id are valid, then create event
 
         await db_create_event(event_id, name, poster, event_date, creation_date, user_id, requested_tag_ids, org_id)
+    except HTTPException:
+        raise
     except Exception:
-        connection_error()
-    
+        raise connection_error()
 
 
 @router.delete("", status_code=204)
@@ -93,10 +93,12 @@ async def delete_events(data: EventIDs, user_id: CurrentUser):
         for event_id in data.event_ids:
             found_event_id = await db_check_event(event_id)
             if found_event_id is None:
-                raise HTTPException(404, "Not all events provided are proper.")
+                raise event_not_found()
         await db_delete_events(user_id, data.event_ids)
+    except HTTPException:
+        raise
     except Exception:
-        connection_error()
+        raise connection_error()
 
 
 @router.patch("/{event_id}")
@@ -110,28 +112,30 @@ async def update_event(
     remove_tag_ids: Annotated[list[TagID] | None, Form()] = None,
 ):
     poster_bytes = await run_in_threadpool(validate_poster, poster) if poster is not None else None
-    
+
     try:
         found_event_id = await db_check_event(event_id)
     except Exception:
         raise connection_error()
 
     if found_event_id is None:
-        raise HTTPException(404, "Event presented is not valid.")
+        raise event_not_found()
 
     # Verify tag_ids passed are good
-    if add_tag_ids:
-        for tag_id in add_tag_ids:
-            found_tag_id = await db_check_tag(tag_id)
-            if found_tag_id is None:
-                raise HTTPException(404, "Not all tags provided are proper.")
-    if remove_tag_ids:
-        for tag_id in remove_tag_ids:
-            found_tag_id = await db_check_tag(tag_id)
-            if found_tag_id is None:
-                raise HTTPException(404, "Not all tags provided are proper.")
-
     try:
+        if add_tag_ids:
+            for tag_id in add_tag_ids:
+                found_tag_id = await db_check_tag(tag_id)
+                if found_tag_id is None:
+                    raise tag_not_found()
+        if remove_tag_ids:
+            for tag_id in remove_tag_ids:
+                found_tag_id = await db_check_tag(tag_id)
+                if found_tag_id is None:
+                    raise tag_not_found()
+
         await db_update_event(event_id, name, poster_bytes, event_date, add_tag_ids, remove_tag_ids)
+    except HTTPException:
+        raise
     except Exception:
         raise connection_error()
