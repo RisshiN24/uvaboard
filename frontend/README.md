@@ -38,7 +38,7 @@ npm run build && npm start   # production
 | `/post` | Post a flyer. `?org=` preselects an org |
 | `/events/[id]/edit` | Edit your flyer |
 | `/me` | Profile. `?tab=flyers\|saved\|interests\|orgs\|settings` |
-| `/orgs`, `/orgs/[id]`, `/orgs/new` | Org directory, org page, register org |
+| `/orgs`, `/orgs/[id]` | Org directory and org page |
 | `/feedback` | Rate the site or report a problem |
 
 ## Code
@@ -56,13 +56,12 @@ npm run build && npm start   # production
 ## API contract
 
 JSON in, JSON out. `Authorization: Bearer <token>` once logged in. A 401 logs the user out.
-`*` = not in the backend yet.
 
 | Call | Send | Get |
 | --- | --- | --- |
 | `POST /auth/login` | `{email, password}` | `{access_token}` |
 | `POST /auth/signup` | `{name, email, password, tag_ids}` | `{access_token}` |
-| `GET /users/me` * | | `User` |
+| `GET /users/me` | | `User` |
 | `PATCH` / `DELETE /users/{id}` | `{name}` / nothing | |
 | `GET /users/me/events` | | `[Event]` |
 | `GET` / `POST` / `DELETE /users/me/saved-events` | `{event_ids}` | `[Event]` |
@@ -70,14 +69,12 @@ JSON in, JSON out. `Authorization: Bearer <token>` once logged in. A 401 logs th
 | `GET /users/me/orgs` | | `[Org]` |
 | `GET /tags` | | `[Tag]` |
 | `GET /orgs` | | `[Org]` |
-| `POST /orgs` * | `{name, uva_status}` | `Org` |
 | `PATCH` / `DELETE /orgs/{id}` | `{name, uva_status}` / nothing | |
 | `GET` / `DELETE /orgs/{id}/events` | `{event_ids}` | `[Event]` |
-| `GET /events` | `?name&tag_ids&org_id*` | `[Event]` (upcoming) |
+| `GET /events` | `?name&tag_ids` for the list, `?event_id` for one UUID | `[Event]` |
 | `POST /events` | form: `name, event_date, poster, tag_ids, org_id` | |
 | `PATCH /events/{id}` | form: `name, event_date, poster, add_tag_ids, remove_tag_ids` | |
 | `DELETE /events` | `{event_ids}` | |
-| `GET /events/{id}/poster` * | | image bytes |
 | `POST /feedback` | `{content, stars, event_id?, user_id?}` | |
 | `POST /reports` | `{category, notes, event_id?, user_id?}` | |
 
@@ -86,10 +83,11 @@ Shapes (objects, or tuples in `db_setup.sql` column order):
 - `User`: `{user_id, full_name, email, creation_date}`
 - `Tag`: `{tag_id, tag_name}`
 - `Org`: `{org_id, org_name, uva_status, creation_date}`
-- `Event`: `{event_id, event_name, event_date, creation_date, event_creator, creator_name?, tags: [Tag], org?: {org_id, org_name}}`
+- `Event`: `{event_id, event_name, event_date, creation_date, event_creator, creator_name?, tags?, tag_ids?, tag_names?, org?, org_id?, org_name?, poster?, poster_url?}`
 
 Notes:
 
-- Dates go out as ISO with offset. Dates without an offset are read as local time; set `NAIVE_DATES_ARE_UTC` in `normalize.js` if stored as UTC.
-- Posters are JPEG/PNG, ≤ 1,000,000 bytes.
+- Event timestamps are exchanged in UTC. An incoming event timestamp without an offset is interpreted as UTC. The form and board use the viewer's local timezone.
+- Posters are JPEG/PNG, ≤ 1,000,000 bytes. Event responses can provide an image URL or inline base64. The frontend generates a flyer when neither is available.
+- The public event feed supplies organization membership through `org_id` or the nested `org` object. A unique organization name can also be matched against the directory. An explicit null indicates an event has no organization.
 - Error `detail` strings are shown to users as is.
