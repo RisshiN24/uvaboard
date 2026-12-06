@@ -43,10 +43,11 @@ def validate_poster(poster: UploadFile) -> bytes:
 async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
     tag_ids: Annotated[list[TagID] | None, Query()] = None,
+    event_id: Annotated[UUID | None, Query()] = None,
 ):
     current_time = datetime.now(timezone.utc)
     try:
-        res = await db_get_events(name, tag_ids, current_time)
+        res = await db_get_events(event_id, name, tag_ids, current_time)
     except Exception:
         raise connection_error()
     return res

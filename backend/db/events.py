@@ -3,9 +3,17 @@ import mysql.connector.aio
 
 from .config import db_config
 
-async def db_get_events(name, tag_ids, current_time):
+async def db_get_events(event_id, name, tag_ids, current_time):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
+            if event_id:
+                query = "SELECT * FROM Events WHERE event_id = %s"
+                try:
+                    await cur.execute(query, (event_id,))
+                    event = await cur.fetchone()
+                    return event
+                except mysql.connector.Error:
+                    raise Exception
             final = []
             query = ""
             try:
