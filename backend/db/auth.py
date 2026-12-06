@@ -1,7 +1,7 @@
-import mysql.connector
+import mysql.connector.aio
 from .config import db_config
 
-async def get_user_hashed_password(email):
+async def db_get_user_hashed_password(email):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor() as cur:
             query = "SELECT user_id, hashed_password FROM Users WHERE email = %s"
