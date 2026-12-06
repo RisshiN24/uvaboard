@@ -10,12 +10,31 @@ source backend/.venv/bin/activate
 uv pip install -r backend/requirements.txt
 ```
 
-With the environment active, start the server from the repository root:
+## Start the server
+
+If you haven't configured `UVABOARD_JWT_SECRET` in your shell or in
+`backend/.env`, generate one before starting the server.
 
 ```bash
 export UVABOARD_JWT_SECRET="$(openssl rand -hex 32)"
+```
+
+From the repository root, with the virtual environment active, run
+
+```bash
 python -m uvicorn backend.main:app --reload --env-file backend/.env
 ```
+
+From inside `backend/`, run
+
+```bash
+.venv/bin/python -m uvicorn backend.main:app --app-dir .. --reload --env-file .env
+```
+
+Use `backend.main:app` so Python can resolve the relative imports in
+`main.py`. Running Uvicorn with `main:app` from inside `backend/` causes
+`ImportError: attempted relative import with no known parent package`.
+[Python relative imports](https://docs.python.org/3/tutorial/modules.html#intra-package-references) · [Uvicorn application settings](https://uvicorn.dev/settings/#application)
 
 Put your local environment variables in `backend/.env`. Uvicorn loads this
 file before importing the app. Restart the server after editing the file.
