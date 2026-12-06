@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 
 from ..errors import account_mismatch, connection_error, event_not_found, tag_not_found
-from ..schemas import EventIDs, Name, RequestBody, TagIDs
+from ..schemas import EventDetails, EventIDs, Name, OrgDetails, RequestBody, TagIDs, TagSummary, UserProfile
 from ..security import CurrentUser
 from ..db.tags import db_check_tag
 from ..db.events import db_check_event
@@ -28,7 +28,7 @@ class UpdateUser(RequestBody):
     name: Name
 
 
-@router.get("/me/events")
+@router.get("/me/events", response_model=list[EventDetails], response_model_exclude_unset=True)
 async def list_created_events(user_id: CurrentUser):
     try:
         res = await db_list_created_events(user_id)
@@ -37,7 +37,7 @@ async def list_created_events(user_id: CurrentUser):
     return res
 
 
-@router.get("/me/saved-events")
+@router.get("/me/saved-events", response_model=list[EventDetails], response_model_exclude_unset=True)
 async def list_saved_events(user_id: CurrentUser):
     try:
         res = await db_list_saved_events(user_id)
@@ -46,7 +46,7 @@ async def list_saved_events(user_id: CurrentUser):
     return res
 
 
-@router.post("/me/saved-events", status_code=201)
+@router.post("/me/saved-events", status_code=201, response_model=None)
 async def save_events(data: EventIDs, user_id: CurrentUser):
     for event_id in data.event_ids:
         try:
@@ -62,7 +62,7 @@ async def save_events(data: EventIDs, user_id: CurrentUser):
     except Exception:
         raise connection_error()
 
-@router.delete("/me/saved-events", status_code=204)
+@router.delete("/me/saved-events", status_code=204, response_model=None)
 async def remove_saved_events(data: EventIDs, user_id: CurrentUser):
     for event_id in data.event_ids:
         try:
@@ -78,7 +78,7 @@ async def remove_saved_events(data: EventIDs, user_id: CurrentUser):
         raise connection_error()
 
 
-@router.get("/me/interests")
+@router.get("/me/interests", response_model=list[TagSummary])
 async def list_interests(user_id: CurrentUser):
     try:
         res = await db_list_interests(user_id)
@@ -87,7 +87,7 @@ async def list_interests(user_id: CurrentUser):
     return res
 
 
-@router.post("/me/interests", status_code=201)
+@router.post("/me/interests", status_code=201, response_model=None)
 async def add_interests(data: TagIDs, user_id: CurrentUser):
     for tag_id in data.tag_ids:
         try:
@@ -102,7 +102,7 @@ async def add_interests(data: TagIDs, user_id: CurrentUser):
         raise connection_error()
 
 
-@router.delete("/me/interests", status_code=204)
+@router.delete("/me/interests", status_code=204, response_model=None)
 async def delete_interests(data: TagIDs, user_id: CurrentUser):
     for tag_id in data.tag_ids:
         try:
@@ -117,7 +117,7 @@ async def delete_interests(data: TagIDs, user_id: CurrentUser):
         raise connection_error()
 
 
-@router.get("/me/orgs")
+@router.get("/me/orgs", response_model=list[OrgDetails])
 async def list_administered_orgs(user_id: CurrentUser):
     try:
         res = await db_list_administered_orgs(user_id)
@@ -125,8 +125,8 @@ async def list_administered_orgs(user_id: CurrentUser):
         raise connection_error()
     return res
 
-
-@router.get("/{user_id}")
+# I would assume that having this response model set would strip what musn't be sent
+@router.get("/{user_id}", response_model=UserProfile)
 async def get_user(user_id: UUID, actor_id: CurrentUser):
     if user_id != actor_id:
         raise account_mismatch()
@@ -139,7 +139,7 @@ async def get_user(user_id: UUID, actor_id: CurrentUser):
     return user
 
 
-@router.patch("/{user_id}")
+@router.patch("/{user_id}", response_model=None)
 async def update_user(user_id: UUID, data: UpdateUser, actor_id: CurrentUser):
     if user_id != actor_id:
         raise account_mismatch()
@@ -149,13 +149,12 @@ async def update_user(user_id: UUID, data: UpdateUser, actor_id: CurrentUser):
         raise connection_error()
 
 
-@router.delete("/{user_id}", status_code=204)
+@router.delete("/{user_id}", status_code=204, response_model=None)
 async def delete_user(user_id: UUID, actor_id: CurrentUser):
     if user_id != actor_id:
         raise account_mismatch()
     # We're going to do a cascade delete, but in the future, not sure if we'd want to cascade delete reports or feedback
     # if the user deletes their account, something to think about if we were to take this project further
-    # TODO: Perhaps the frontend could set a warning saying this will delete XYZ information as well, including reports + feedback
     try:
         await db_delete_user(user_id)
     except Exception:

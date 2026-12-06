@@ -36,7 +36,7 @@ def check_submitter(user_id: UUID | None, actor_id: UUID | None) -> None:
             raise account_mismatch()
 
 
-@router.post("/feedback", status_code=201)
+@router.post("/feedback", status_code=201, response_model=None)
 async def create_feedback(data: Feedback, actor_id: OptionalUser):
     check_submitter(data.user_id, actor_id)
     feedback_id = uuid4()
@@ -47,7 +47,7 @@ async def create_feedback(data: Feedback, actor_id: OptionalUser):
         raise connection_error()
 
 
-@router.post("/reports", status_code=201)
+@router.post("/reports", status_code=201, response_model=None)
 async def create_report(data: Report, actor_id: OptionalUser):
     check_submitter(data.user_id, actor_id)
     report_id = uuid4()

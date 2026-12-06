@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
-from uuid import uuid4
+from typing import Literal
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter
-from pydantic import EmailStr, Field, SecretStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from ..db.auth import db_get_user_hashed_password
@@ -32,24 +33,38 @@ class Signup(Login):
         return email
 
 
-@router.post("/login")
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"]
+
+
+@router.post("/login", response_model=TokenResponse)
 async def login(data: Login) -> dict[str, str]:
+    invalid_credentials = "Invalid email or password."
     try:
-        res = await db_get_user_hashed_password(data.email)
+        row = await db_get_user_hashed_password(data.email)
     except Exception:
         raise connection_error()
-    if not res:
-        raise unauthorized("Invalid email or password.")
+    if not isinstance(row, dict):
+        raise unauthorized(invalid_credentials)
 
-    user_id, stored_hash = res
-    if not user_id or not stored_hash or not await run_in_threadpool(
+    raw_user_id = row.get("user_id")
+    stored_hash = row.get("hashed_password")
+    if not isinstance(raw_user_id, (str, UUID)) or not isinstance(stored_hash, str) or not stored_hash:
+        raise unauthorized(invalid_credentials)
+    try:
+        user_id = UUID(str(raw_user_id))
+    except ValueError:
+        raise unauthorized(invalid_credentials)
+
+    if not await run_in_threadpool(
         verify_password, data.password.get_secret_value(), stored_hash
     ):
-        raise unauthorized("Invalid email or password.")
+        raise unauthorized(invalid_credentials)
     return issue_access_token(user_id)
 
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, response_model=TokenResponse)
 async def signup(data: Signup) -> dict[str, str]:
     user_id = uuid4()
     creation_date = datetime.now(timezone.utc)

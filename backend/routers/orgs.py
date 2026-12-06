@@ -1,11 +1,10 @@
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Path
-from pydantic import Field, StrictBool
+from pydantic import StrictBool
 
 from ..errors import connection_error, event_not_found, org_admin_required
-from ..schemas import EventIDs, Name, OrgID, RequestBody
+from ..schemas import EventDetails, EventIDs, Name, OrgDetails, OrgID, RequestBody
 from ..security import CurrentUser
 
 from ..db.orgs import db_list_orgs, db_is_org_admin, db_delete_org, db_update_org, db_get_org_events, db_unlink_org_events, db_link_org_events
@@ -15,32 +14,21 @@ router = APIRouter(prefix="/orgs", tags=["Organizations"])
 OrgIDPath = Annotated[OrgID, Path()]
 
 
-class OrgDetails(RequestBody):
-    org_id: Annotated[str, Field(max_length=36)]
-    org_name: Name
-    uva_status: bool
-    creation_date: datetime
-
-
-# TODO: Does the body need to provide uva_status = None even if we're not updating
-# Does the validation on the backend just fill it in as None if it wasn't mentioned?
 class UpdateOrg(RequestBody):
-    name: Name
-    uva_status: StrictBool
+    name: Name | None = None
+    uva_status: StrictBool | None = None
 
 
-@router.get("")
-async def list_orgs() -> list[OrgDetails]:
-    # TODO: Return all organization records from the handwritten database layer.
+@router.get("", response_model=list[OrgDetails])
+async def list_orgs():
     try:
         res = await db_list_orgs()
     except Exception:
         raise connection_error()
-    # TODO: review this error
     return res
 
 
-@router.get("/{org_id}/events")
+@router.get("/{org_id}/events", response_model=list[EventDetails], response_model_exclude_unset=True)
 async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
     # Verify org admin status
     try:
@@ -59,7 +47,7 @@ async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
     return res
 
 
-@router.delete("/{org_id}/events", status_code=204)
+@router.delete("/{org_id}/events", status_code=204, response_model=None)
 async def unlink_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
@@ -83,7 +71,7 @@ async def unlink_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentU
         raise connection_error()
 
 
-@router.post("/{org_id}/events", status_code=204)
+@router.post("/{org_id}/events", status_code=204, response_model=None)
 async def link_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)
@@ -107,7 +95,7 @@ async def link_org_events(org_id: OrgIDPath, data: EventIDs, user_id: CurrentUse
         raise connection_error()
 
 
-@router.patch("/{org_id}")
+@router.patch("/{org_id}", response_model=None)
 async def update_org(org_id: OrgIDPath, data: UpdateOrg, user_id: CurrentUser):
     # Verify org admin status
     try:
@@ -118,14 +106,16 @@ async def update_org(org_id: OrgIDPath, data: UpdateOrg, user_id: CurrentUser):
     if not admin_status:
         raise org_admin_required()
 
-    # If admin, then proceed with the update
+    if data.name is None and data.uva_status is None:
+        return
+
     try:
         await db_update_org(org_id, data.name, data.uva_status)
     except Exception:
         raise connection_error()
 
 
-@router.delete("/{org_id}", status_code=204)
+@router.delete("/{org_id}", status_code=204, response_model=None)
 async def delete_org(org_id: OrgIDPath, user_id: CurrentUser):
     try:
         admin_status = await db_is_org_admin(user_id, org_id)

@@ -11,7 +11,7 @@ from ..db.events import db_check_event, db_get_events, db_create_event, db_updat
 from ..db.orgs import db_is_org_admin
 from ..db.tags import db_check_tag
 
-from ..schemas import EventIDs, OrgID, TagID
+from ..schemas import EventDetails, EventIDs, OrgID, TagID
 from ..security import CurrentUser
 from ..errors import connection_error, event_not_found, org_admin_required, tag_not_found
 
@@ -39,7 +39,7 @@ def validate_poster(poster: UploadFile) -> bytes:
     return data
 
 
-@router.get("")
+@router.get("", response_model=list[EventDetails], response_model_exclude_unset=True)
 async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
     tag_ids: Annotated[list[TagID] | None, Query()] = None,
@@ -52,7 +52,7 @@ async def list_events(
     return res
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=None)
 async def create_event(
     user_id: CurrentUser,
     name: Annotated[str, Form(max_length=200)],
@@ -86,7 +86,7 @@ async def create_event(
         raise connection_error()
 
 
-@router.delete("", status_code=204)
+@router.delete("", status_code=204, response_model=None)
 async def delete_events(data: EventIDs, user_id: CurrentUser):
     # Verify event_ids are good using check_event()
     try:
@@ -101,7 +101,7 @@ async def delete_events(data: EventIDs, user_id: CurrentUser):
         raise connection_error()
 
 
-@router.patch("/{event_id}")
+@router.patch("/{event_id}", response_model=None)
 async def update_event(
     event_id: UUID,
     user_id: CurrentUser,
