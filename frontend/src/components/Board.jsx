@@ -12,7 +12,18 @@ import { api } from "@/lib/api";
 import { filterEvents, packBoard } from "@/lib/board";
 import { useFlyers } from "@/lib/posters";
 
-const START_FILTERS = { q: "", mode: "all", tags: new Set(), org: "", from: "", to: "", sort: "date" };
+const START_FILTERS = { q: "", mode: "all", tags: new Set() };
+const SEARCH_DELAY_MS = 300;
+
+// `value`, once it has stopped changing for `ms`.
+function useDebounced(value, ms) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
 
 // A sticky note pinned in the middle of the board (empty, loading and error states).
 function BoardNote({ title, children, color = "#fde047" }) {
@@ -30,7 +41,7 @@ function BoardNote({ title, children, color = "#fde047" }) {
 // The home board: a horizontally scrolling wall of upcoming flyers, soonest first.
 // `view` is "saved" to show only the user's saved events.
 export default function Board({ view }) {
-  const { ready, signedIn, savedIds, interestIds } = useApp();
+  const { ready, signedIn, savedIds, interestIds, tags } = useApp();
   const savedOnly = view === "saved";
   const [rawEvents, setRawEvents] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -39,34 +50,31 @@ export default function Board({ view }) {
   const [size, setSize] = useState(null); // board height + viewport width, measured on the client
   const [scrollX, setScrollX] = useState(0);
   const corkRef = useRef(null);
+  const requestRef = useRef(0);
+
+  // The search box and tag chips are sent to GET /events as ?name= and ?tag_ids=.
+  const name = useDebounced(filters.q.trim(), SEARCH_DELAY_MS);
+  const tagKey = [...filters.tags].sort().join(",");
+  const searching = Boolean(name || tagKey);
 
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     setLoadError(null);
     try {
-      setRawEvents(await api.events());
+      const list = await api.events({ name: name || undefined, tagIds: tagKey ? tagKey.split(",") : undefined });
+      if (request === requestRef.current) setRawEvents(list);
     } catch (err) {
+      if (request !== requestRef.current) return;
       setLoadError(err.message);
       setRawEvents((cur) => cur ?? []);
     }
-  }, []);
+  }, [name, tagKey]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const { events, ready: postersReady } = useFlyers(rawEvents);
-
-  // Tags and orgs that appear on the board, for the filter popup.
-  const tags = useMemo(() => {
-    const m = new Map();
-    for (const e of events) e.tagIds.forEach((id, i) => m.set(id, e.tags[i]));
-    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [events]);
-  const orgs = useMemo(() => {
-    const m = new Map();
-    for (const e of events) if (e.orgId) m.set(e.orgId, e.org);
-    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [events]);
 
   const visible = useMemo(
     () => filterEvents(events, { ...filters, savedOnly, saved: savedIds }, interestIds),
@@ -76,13 +84,13 @@ export default function Board({ view }) {
   const layout = useMemo(
     () =>
       size && postersReady
-        ? packBoard(visible, { boardHeight: size.h, viewportWidth: size.w, byDate: filters.sort === "date" })
+        ? packBoard(visible, { boardHeight: size.h, viewportWidth: size.w })
         : null,
-    [visible, size, filters.sort, postersReady]
+    [visible, size, postersReady]
   );
 
-  // Changes whenever the result set or sort changes; used as a key so the flyers remount and pin in again.
-  const contentKey = visible.map((e) => e.id).join(",") + "|" + filters.sort;
+  // Changes whenever the result set changes; used as a key so the flyers remount and pin in again.
+  const contentKey = visible.map((e) => e.id).join(",");
 
   // Measure the scroller so the layout fills the available height.
   useLayoutEffect(() => {
@@ -173,7 +181,7 @@ export default function Board({ view }) {
       </BoardNote>
     );
   } else if (visible.length === 0) {
-    note = events.length === 0 ? (
+    note = events.length === 0 && !searching ? (
       <BoardNote title="The board is empty">
         <p>No upcoming events yet. <Link href="/post">Post the first flyer.</Link></p>
       </BoardNote>
@@ -183,7 +191,7 @@ export default function Board({ view }) {
       </BoardNote>
     ) : (
       <BoardNote title="Nothing pinned here">
-        <p>Try All, clear the search, or loosen the filters.</p>
+        <p>Try All, clear the search, or pick fewer tags.</p>
       </BoardNote>
     );
   }
@@ -223,7 +231,7 @@ export default function Board({ view }) {
         </div>
       </main>
 
-      <SearchDock filters={filters} setFilters={setFilters} tags={tags} orgs={orgs} />
+      <SearchDock filters={filters} setFilters={setFilters} tags={tags ?? []} />
 
       {openEvent && <EventModal event={openEvent} onClose={closeModal} onDeleted={onDeleted} />}
     </>

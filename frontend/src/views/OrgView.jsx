@@ -4,37 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
-import { orgColor, orgInitials, uvaLabel } from "@/components/OrgBadge";
+import { orgColor, orgInitials } from "@/components/OrgBadge";
 import { Card, ConfirmButton, Count, EmptyNote, ErrorNote, Field, FlyerWall, FormError, Page, Spinner, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
 import { eventOrgId } from "@/lib/api/normalize";
 import { md, tm } from "@/lib/board";
 
-// Yes / No for "official UVA organization", as two radio pills.
-export function UvaChoice({ value, onChange, name = "uva" }) {
-  return (
-    <div className="choice" role="radiogroup" aria-label="UVA status">
-      <label className={value === true ? "on" : ""}>
-        <input type="radio" name={name} checked={value === true} onChange={() => onChange(true)} />
-        <b>UVA org</b>
-        <small>An official UVA organization, club (CIO) or department.</small>
-      </label>
-      <label className={value === false ? "on" : ""}>
-        <input type="radio" name={name} checked={value === false} onChange={() => onChange(false)} />
-        <b>Independent</b>
-        <small>A group in the UVA community that isn&apos;t officially part of UVA.</small>
-      </label>
-    </div>
-  );
-}
-
 function EditDetails({ org, onSaved }) {
   const { toast } = useApp();
   const [name, setName] = useState(org.name);
-  const [uva, setUva] = useState(org.uva);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const changed = name.trim() !== org.name || uva !== org.uva;
+  const changed = name.trim() !== org.name;
 
   const save = async (ev) => {
     ev.preventDefault();
@@ -42,7 +23,7 @@ function EditDetails({ org, onSaved }) {
     if (!name.trim()) return setError("The org needs a name.");
     setBusy(true);
     try {
-      await api.updateOrg(org.id, { name: name.trim(), uva });
+      await api.renameOrg(org.id, name.trim());
       toast("Org updated");
       onSaved();
     } catch (err) {
@@ -59,9 +40,6 @@ function EditDetails({ org, onSaved }) {
         <Field label="Name" htmlFor="orgName" count={<Count value={name} max={200} />}>
           <input id="orgName" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </Field>
-        <Field label="Status">
-          <UvaChoice value={uva} onChange={setUva} name="editUva" />
-        </Field>
         <FormError>{error}</FormError>
         <div className="row-btns end">
           <button className="btn pri" disabled={!changed || busy}>{busy ? "Saving…" : "Save changes"}</button>
@@ -71,10 +49,10 @@ function EditDetails({ org, onSaved }) {
   );
 }
 
-function LinkedEvents({ org, onUnlinked }) {
-  const { toast } = useApp();
-  const linked = useLoad(() => api.orgEvents(org.id), [org.id]);
+// Checkboxes for a list of events, with one action button for the picked ones.
+function EventChecklist({ events, actionLabel, confirmLabel, onAction }) {
   const [picked, setPicked] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
 
   const toggle = (id) =>
     setPicked((cur) => {
@@ -83,56 +61,129 @@ function LinkedEvents({ org, onUnlinked }) {
       return next;
     });
 
-  const unlink = async () => {
-    const ids = [...picked];
+  const run = async () => {
+    setBusy(true);
     try {
-      await api.unlinkOrgEvents(org.id, ids);
-      linked.setData((list) => list.filter((e) => !picked.has(e.id)));
-      setPicked(new Set());
-      onUnlinked();
-      toast(`Removed ${ids.length} event${ids.length === 1 ? "" : "s"} from ${org.name}`);
-    } catch (err) {
-      toast(err.message, "error");
+      if (await onAction([...picked])) setPicked(new Set());
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <Card tilt={0.3} pin="#16a34a" className="pad">
-      <h3 className="card-h">Events linked to this org</h3>
-      <p className="muted">Unlinking takes the org&apos;s name off an event. The flyer itself stays up; only the person who posted it can delete it.</p>
-      {linked.error ? (
-        <FormError>{linked.error}</FormError>
-      ) : !linked.data ? (
-        <Spinner />
-      ) : linked.data.length === 0 ? (
-        <p className="muted">No events are linked yet.</p>
-      ) : (
-        <>
-          <ul className="checklist">
-            {linked.data.map((e) => (
-              <li key={e.id}>
-                <label>
-                  <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} />
-                  <span className="cl-name">{e.name}</span>
-                  <span className="cl-date">
-                    {md(e.date)} · {tm(e.date)}
-                    {e.date < new Date() && <span className="past">Past</span>}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <div className="row-btns end">
-            <small className="muted">{picked.size} selected</small>
-            {picked.size > 0 && (
-              <ConfirmButton className="btn" confirmLabel={`Unlink ${picked.size}`} onConfirm={unlink}>
-                Unlink selected
-              </ConfirmButton>
-            )}
-          </div>
-        </>
-      )}
-    </Card>
+    <>
+      <ul className="checklist">
+        {events.map((e) => (
+          <li key={e.id}>
+            <label>
+              <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} />
+              <span className="cl-name">{e.name}</span>
+              <span className="cl-date">
+                {md(e.date)} · {tm(e.date)}
+                {e.date < new Date() && <span className="past">Past</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="row-btns end">
+        <small className="muted">{picked.size} selected</small>
+        {picked.size > 0 && (
+          confirmLabel ? (
+            <ConfirmButton className="btn" confirmLabel={confirmLabel(picked.size)} onConfirm={run}>
+              {actionLabel}
+            </ConfirmButton>
+          ) : (
+            <button type="button" className="btn pri" disabled={busy} onClick={run}>{busy ? "Working…" : actionLabel}</button>
+          )
+        )}
+      </div>
+    </>
+  );
+}
+
+const plural = (n) => `${n} event${n === 1 ? "" : "s"}`;
+
+function LinkedEvents({ org, onChanged }) {
+  const { toast } = useApp();
+  const linked = useLoad(() => api.orgEvents(org.id), [org.id]);
+  const mine = useLoad(() => api.myEvents(), []);
+
+  const linkedIds = new Set((linked.data ?? []).map((e) => e.id));
+  const now = new Date();
+  const linkable = linked.data && mine.data
+    ? mine.data.filter((e) => e.date > now && !linkedIds.has(e.id) && (!e.orgId || e.orgId === org.id))
+    : null;
+
+  const unlink = async (ids) => {
+    try {
+      await api.unlinkOrgEvents(org.id, ids);
+      linked.setData((list) => list.filter((e) => !ids.includes(e.id)));
+      mine.reload();
+      onChanged();
+      toast(`Removed ${plural(ids.length)} from ${org.name}`);
+      return true;
+    } catch (err) {
+      toast(err.message, "error");
+      return false;
+    }
+  };
+
+  const link = async (ids) => {
+    try {
+      await api.linkOrgEvents(org.id, ids);
+      linked.reload();
+      mine.reload();
+      onChanged();
+      toast(`Added ${plural(ids.length)} to ${org.name}`);
+      return true;
+    } catch (err) {
+      toast(err.message, "error");
+      return false;
+    }
+  };
+
+  return (
+    <>
+      <Card tilt={0.3} pin="#16a34a" className="pad">
+        <h3 className="card-h">Events linked to this org</h3>
+        <p className="muted">Unlinking takes the org&apos;s name off an event. The flyer itself stays up; only the person who posted it can delete it.</p>
+        {linked.error ? (
+          <FormError>{linked.error}</FormError>
+        ) : !linked.data ? (
+          <Spinner />
+        ) : linked.data.length === 0 ? (
+          <p className="muted">No events are linked yet.</p>
+        ) : (
+          <EventChecklist
+            key={linked.data.map((e) => e.id).join(",")}
+            events={linked.data}
+            actionLabel="Unlink selected"
+            confirmLabel={(n) => `Unlink ${n}`}
+            onAction={unlink}
+          />
+        )}
+      </Card>
+
+      <Card tilt={-0.25} pin="#f59e0b" className="pad">
+        <h3 className="card-h">Add your flyers</h3>
+        <p className="muted">Put {org.name}&apos;s name on upcoming flyers you posted.</p>
+        {linked.error || mine.error ? (
+          <FormError>{mine.error || linked.error}</FormError>
+        ) : !linkable ? (
+          <Spinner />
+        ) : linkable.length === 0 ? (
+          <p className="muted">You have no upcoming flyers to add.</p>
+        ) : (
+          <EventChecklist
+            key={linkable.map((e) => e.id).join(",")}
+            events={linkable}
+            actionLabel="Add selected"
+            onAction={link}
+          />
+        )}
+      </Card>
+    </>
   );
 }
 
@@ -220,7 +271,6 @@ export default function OrgView({ orgId }) {
         <div>
           <h1>{org.name}</h1>
           <p className="org-head-meta">
-            <span className={`stamp-sm ${org.uva ? "uva" : ""}`}>{uvaLabel(org.uva)}</span>
             {org.created && <span>On the board since {org.created.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>}
             {complete && <span>{upcoming.length} upcoming</span>}
           </p>
@@ -238,7 +288,7 @@ export default function OrgView({ orgId }) {
           <div className="psec-head"><div><h2>Manage</h2><p>Only admins of {org.name} see this.</p></div></div>
           <div className="settings">
             <EditDetails
-              key={`${org.name}|${org.uva}`}
+              key={org.name}
               org={org}
               onSaved={() => {
                 orgs.reload();
@@ -247,7 +297,7 @@ export default function OrgView({ orgId }) {
             />
             <LinkedEvents
               org={org}
-              onUnlinked={() => {
+              onChanged={() => {
                 events.reload();
                 if (incomplete) adminEvents.reload();
               }}

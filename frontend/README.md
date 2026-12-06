@@ -69,9 +69,9 @@ JSON in, JSON out. `Authorization: Bearer <token>` once logged in. A 401 logs th
 | `GET /users/me/orgs` | | `[Org]` |
 | `GET /tags` | | `[Tag]` |
 | `GET /orgs` | | `[Org]` |
-| `PATCH` / `DELETE /orgs/{id}` | `{name, uva_status}` / nothing | |
-| `GET` / `DELETE /orgs/{id}/events` | `{event_ids}` | `[Event]` |
-| `GET /events` | `?name&tag_ids` for the list, `?event_id` for one UUID | `[Event]` |
+| `PATCH` / `DELETE /orgs/{id}` | `{name}` / nothing | |
+| `GET` / `POST` / `DELETE /orgs/{id}/events` | `{event_ids}` | `[Event]` |
+| `GET /events` | `?name&tag_ids` (board search and tag filter), `?event_id` for one UUID | `[Event]` |
 | `POST /events` | form: `name, event_date, poster, tag_ids, org_id` | |
 | `PATCH /events/{id}` | form: `name, event_date, poster, add_tag_ids, remove_tag_ids` | |
 | `DELETE /events` | `{event_ids}` | |
@@ -82,7 +82,7 @@ Shapes (objects, or tuples in `db_setup.sql` column order):
 
 - `User`: `{user_id, full_name, email, creation_date}`
 - `Tag`: `{tag_id, tag_name}`
-- `Org`: `{org_id, org_name, uva_status, creation_date}`
+- `Org`: `{org_id, org_name, creation_date}` (`uva_status` is ignored)
 - `Event`: `{event_id, event_name, event_date, creation_date, event_creator, creator_name?, tags?, tag_ids?, tag_names?, org?, org_id?, org_name?, poster?, poster_url?}`
 
 Notes:

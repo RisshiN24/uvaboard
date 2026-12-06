@@ -40,12 +40,11 @@ export function toTag(raw) {
 
 export function toOrg(raw) {
   if (Array.isArray(raw)) {
-    return { id: String(raw[0]), name: String(raw[1]), uva: Boolean(raw[2]), created: parseApiDate(raw[3]) };
+    return { id: String(raw[0]), name: String(raw[1]), created: parseApiDate(raw[3]) };
   }
   return {
     id: String(first(raw.org_id, raw.id)),
     name: String(first(raw.org_name, raw.name, "")),
-    uva: Boolean(first(raw.uva_status, raw.uva, false)),
     created: parseApiDate(first(raw.creation_date, raw.created)),
   };
 }

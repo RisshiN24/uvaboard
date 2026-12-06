@@ -10,6 +10,21 @@ CREATE TABLE Users (
     creation_date datetime NOT NULL
 );
 
+-- Advanced SQL: Create a trigger to enforce that the email must end with @virginia.edu
+DELIMITER //
+
+CREATE TRIGGER trg_users_require_uva_email
+BEFORE INSERT ON Users
+FOR EACH ROW
+BEGIN
+    IF LOWER(NEW.email) NOT LIKE '%@virginia.edu' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Email must end in @virginia.edu.';
+    END IF;
+END//
+
+DELIMITER ;
+
 CREATE TABLE Tags (
     tag_id varchar(36) PRIMARY KEY,
     tag_name varchar(36) NOT NULL
