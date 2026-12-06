@@ -29,12 +29,16 @@ function generatedFlyer(event) {
     : tpl === "tear" || tpl === "marker" ? [style.c[0], style.c[2]]
     : style.c;
   // Shrink the title when the longest word would not fit the flyer width.
-  const longest = Math.max(...event.name.split(/\s+/).map((w) => w.length));
+  const longest = Math.max(4, ...event.name.split(/\s+/).map((w) => w.length));
   const fs = Math.min(1, 8 / longest);
   return { tpl, t: event.name, c, m: style.m, ...(fs < 1 && { fs: +fs.toFixed(2) }) };
 }
 
-// Attach flyer template data to an event. Template data wins; otherwise a flyer is generated.
+// Attach flyer data to an event:
+//   - an uploaded poster image (event.poster) is shown as is, at its measured aspect ratio (event.ar);
+//   - otherwise template data (event.flyer from the API, or FLYER_TEMPLATES by id) is used;
+//   - otherwise a flyer is generated from the name and first tag.
 export function withFlyer(event) {
-  return { ...generatedFlyer(event), ...FLYER_TEMPLATES[event.id], ...event };
+  if (event.poster) return { ...event, tpl: "poster", c: [] };
+  return { ...generatedFlyer(event), ...(event.flyer ?? FLYER_TEMPLATES[event.id]), ...event };
 }

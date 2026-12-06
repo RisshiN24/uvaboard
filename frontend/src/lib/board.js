@@ -17,6 +17,12 @@ export const SHAPE = {
   stripe: [1, 1.35],
 };
 
+// [column span, height / width] for one event: uploaded posters use their measured ratio.
+export function shapeOf(event) {
+  if (event.tpl === "poster") return [1, event.ar || 1.3];
+  return SHAPE[event.tpl] ?? [1, 1.3];
+}
+
 // Small seeded PRNG (mulberry32) so every flyer keeps the same tilt, pin and size on every render.
 export function rng(seed) {
   return () => {
@@ -50,14 +56,15 @@ export const fullDate = (d) =>
   tm(d);
 
 // ---------- filtering ----------
+// f.tags is a Set of tag ids, f.org an org id, interests a list of tag ids.
 export function filterEvents(events, f, interests) {
   const q = f.q.trim().toLowerCase();
   const list = events.filter((e) => {
     if (f.savedOnly && !f.saved.has(e.id)) return false;
     if (q && ![e.name, e.org, e.loc, e.d, e.by, ...e.tags].join(" ").toLowerCase().includes(q)) return false;
-    if (f.mode === "tailored" && !e.tags.some((t) => interests.includes(t))) return false;
-    if (f.tags.size && !e.tags.some((t) => f.tags.has(t))) return false;
-    if (f.org && e.org !== f.org) return false;
+    if (f.mode === "tailored" && !e.tagIds.some((t) => interests.includes(t))) return false;
+    if (f.tags.size && !e.tagIds.some((t) => f.tags.has(t))) return false;
+    if (f.org && e.orgId !== f.org) return false;
     if (f.from && e.s.slice(0, 10) < f.from) return false;
     if (f.to && e.s.slice(0, 10) > f.to) return false;
     return true;
@@ -94,7 +101,7 @@ export function packBoard(events, { boardHeight, viewportWidth, byDate }) {
 
   for (const event of events) {
     const random = rng(seedOf(event.id) * 53 + 7);
-    const [span, ratio] = SHAPE[event.tpl];
+    const [span, ratio] = shapeOf(event);
 
     // Start a new month: leave a gap, then line every row up behind the month label.
     const monthKey = event.s.slice(0, 7);
