@@ -1,47 +1,84 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import BoardHeader from "@/components/BoardHeader";
+import { useApp } from "@/components/AppProvider";
 import EventModal from "@/components/EventModal";
 import Flyer from "@/components/Flyer";
+import MonthJump from "@/components/MonthJump";
 import SearchDock from "@/components/SearchDock";
-import { filterEvents, packBoard, rng, seedOf } from "@/lib/board";
+import SiteHeader from "@/components/SiteHeader";
+import { api } from "@/lib/api";
+import { filterEvents, packBoard } from "@/lib/board";
+import { useFlyers } from "@/lib/posters";
 
 const START_FILTERS = { q: "", mode: "all", tags: new Set(), org: "", from: "", to: "", sort: "date" };
 
-// The home board: a horizontally scrolling wall of flyers, soonest first.
-// `events` and `interests` are props so mock data can be swapped for API data later.
-export default function Board({ events, interests }) {
+// A sticky note pinned in the middle of the board (empty, loading and error states).
+function BoardNote({ title, children, color = "#fde047" }) {
+  return (
+    <div className="empty in">
+      <i className="pin" style={{ "--px": "0px", "--pc": "#e3342f" }} />
+      <div className="paper t-sticky" style={{ "--c1": color, "--ar": 1 }}>
+        <h3>{title}</h3>
+        <div className="note-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// The home board: a horizontally scrolling wall of upcoming flyers, soonest first.
+// `view` is "saved" to show only the user's saved events.
+export default function Board({ view }) {
+  const { ready, signedIn, savedIds, interestIds } = useApp();
+  const savedOnly = view === "saved";
+  const [rawEvents, setRawEvents] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [filters, setFilters] = useState(START_FILTERS);
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [saved, setSaved] = useState(() => new Set());
   const [openId, setOpenId] = useState(null);
-  const [toast, setToast] = useState("");
   const [size, setSize] = useState(null); // board height + viewport width, measured on the client
   const [scrollX, setScrollX] = useState(0);
   const corkRef = useRef(null);
-  const toastTimer = useRef(null);
 
-  const tags = useMemo(() => [...new Set(events.flatMap((e) => e.tags))].sort(), [events]);
-  const orgs = useMemo(() => [...new Set(events.map((e) => e.org))].sort(), [events]);
-  // Placeholder save counts until the Saves data comes from the API.
-  const baseSaves = useMemo(() => {
-    const out = {};
-    for (const e of events) out[e.id] = 4 + Math.floor(rng(seedOf(e.id) * 7)() * 80);
-    return out;
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      setRawEvents(await api.events());
+    } catch (err) {
+      setLoadError(err.message);
+      setRawEvents((cur) => cur ?? []);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const { events, ready: postersReady } = useFlyers(rawEvents);
+
+  // Tags and orgs that appear on the board, for the filter popup.
+  const tags = useMemo(() => {
+    const m = new Map();
+    for (const e of events) e.tagIds.forEach((id, i) => m.set(id, e.tags[i]));
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, [events]);
+  const orgs = useMemo(() => {
+    const m = new Map();
+    for (const e of events) if (e.orgId) m.set(e.orgId, e.org);
+    return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
   }, [events]);
 
   const visible = useMemo(
-    () => filterEvents(events, { ...filters, savedOnly, saved }, interests),
-    [events, filters, savedOnly, saved, interests]
+    () => filterEvents(events, { ...filters, savedOnly, saved: savedIds }, interestIds),
+    [events, filters, savedOnly, savedIds, interestIds]
   );
 
   const layout = useMemo(
     () =>
-      size
+      size && postersReady
         ? packBoard(visible, { boardHeight: size.h, viewportWidth: size.w, byDate: filters.sort === "date" })
         : null,
-    [visible, size, filters.sort]
+    [visible, size, filters.sort, postersReady]
   );
 
   // Changes whenever the result set or sort changes; used as a key so the flyers remount and pin in again.
@@ -96,12 +133,6 @@ export default function Board({ events, interests }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [openId, step]);
 
-  const showToast = (msg) => {
-    setToast(msg);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2600);
-  };
-
   const months = layout?.months ?? [];
   let activeMonth = 0;
   months.forEach((m, i) => {
@@ -109,76 +140,92 @@ export default function Board({ events, interests }) {
   });
 
   const openEvent = events.find((e) => e.id === openId);
-  const toggleSave = () => {
-    const next = new Set(saved);
-    next.has(openId) ? next.delete(openId) : next.add(openId);
-    setSaved(next);
-    showToast(next.has(openId) ? "Saved to your board" : "Removed from saved");
-  };
   const closeModal = useCallback(() => setOpenId(null), []);
+  const onDeleted = useCallback((id) => setRawEvents((list) => list?.filter((e) => e.id !== id) ?? list), []);
+
+  // What to pin in the middle when there are no flyers to show.
+  let note = null;
+  if (rawEvents == null || !postersReady || !ready) {
+    note = <BoardNote title="Pinning flyers…" color="#fef3c7"><p>One moment.</p></BoardNote>;
+  } else if (loadError && events.length === 0) {
+    note = (
+      <BoardNote title="Couldn't load the board" color="#fecaca">
+        <p>{loadError}</p>
+        <button className="btn pri sm" onClick={load}>Try again</button>
+      </BoardNote>
+    );
+  } else if (savedOnly && !signedIn) {
+    note = (
+      <BoardNote title="Your saved flyers live here">
+        <p><Link href="/login">Log in</Link> to save events and see them on one board.</p>
+      </BoardNote>
+    );
+  } else if (filters.mode === "tailored" && !signedIn) {
+    note = (
+      <BoardNote title="A board just for you">
+        <p><Link href="/login">Log in</Link> and pick some interests to see events picked for you.</p>
+      </BoardNote>
+    );
+  } else if (filters.mode === "tailored" && interestIds.length === 0) {
+    note = (
+      <BoardNote title="No interests yet">
+        <p><Link href="/me?tab=interests">Pick a few interests</Link> and this board fills with matching events.</p>
+      </BoardNote>
+    );
+  } else if (visible.length === 0) {
+    note = events.length === 0 ? (
+      <BoardNote title="The board is empty">
+        <p>No upcoming events yet. <Link href="/post">Post the first flyer.</Link></p>
+      </BoardNote>
+    ) : savedOnly && savedIds.size === 0 ? (
+      <BoardNote title="Nothing saved yet">
+        <p>Open a flyer and press Save to keep it here.</p>
+      </BoardNote>
+    ) : (
+      <BoardNote title="Nothing pinned here">
+        <p>Try All, clear the search, or loosen the filters.</p>
+      </BoardNote>
+    );
+  }
+  const showFlyers = !note;
 
   return (
     <>
-      <BoardHeader
-        months={months}
-        activeMonth={activeMonth}
-        onJump={jump}
-        onStep={step}
-        savedOnly={savedOnly}
-        setSavedOnly={setSavedOnly}
-        savedCount={saved.size}
-        onPost={() => showToast("The post-a-flyer form is the next screen to build.")}
-      />
+      <SiteHeader active={savedOnly ? "saved" : "board"}>
+        <MonthJump months={showFlyers ? months : []} activeMonth={activeMonth} onJump={jump} onStep={step} />
+      </SiteHeader>
 
       <main className="cork" ref={corkRef} tabIndex={-1} onScroll={(ev) => setScrollX(ev.currentTarget.scrollLeft)}>
-        <div className="board" style={{ width: layout?.width || undefined }}>
-          {layout?.months.map((m) => (
+        <div className="board" style={{ width: showFlyers ? layout?.width || undefined : undefined }}>
+          {showFlyers && layout?.months.map((m) => (
             <div key={m.key} className="mlab" style={{ left: m.x }}>{m.name}</div>
           ))}
-          {layout?.days.map((d) => (
+          {showFlyers && layout?.days.map((d) => (
             <div key={d.key} className="dlab" style={{ left: d.x }}>
               {d.dow}<b>{d.day}</b>
             </div>
           ))}
-          <Fragment key={contentKey}>
-            {visible.map((e, i) => (
-              <Flyer
-                key={e.id}
-                event={e}
-                index={i}
-                pos={layout?.positions[e.id]}
-                saved={saved.has(e.id)}
-                onOpen={setOpenId}
-              />
-            ))}
-          </Fragment>
-          {visible.length === 0 && (
-            <div className="empty in">
-              <i className="pin" style={{ "--px": "0px", "--pc": "#e3342f" }} />
-              <div className="paper t-sticky" style={{ "--c1": "#fde047", "--ar": 1 }}>
-                <h3>Nothing pinned here</h3>
-                <p>Try All, clear the search, or loosen the filters.</p>
-              </div>
-            </div>
+          {showFlyers && (
+            <Fragment key={contentKey}>
+              {visible.map((e, i) => (
+                <Flyer
+                  key={e.id}
+                  event={e}
+                  index={i}
+                  pos={layout?.positions[e.id]}
+                  saved={savedIds.has(e.id)}
+                  onOpen={setOpenId}
+                />
+              ))}
+            </Fragment>
           )}
+          {note}
         </div>
       </main>
 
       <SearchDock filters={filters} setFilters={setFilters} tags={tags} orgs={orgs} />
 
-      {openEvent && (
-        <EventModal
-          event={openEvent}
-          saved={saved.has(openEvent.id)}
-          saveCount={baseSaves[openEvent.id] + (saved.has(openEvent.id) ? 1 : 0)}
-          onToggleSave={toggleSave}
-          onClose={closeModal}
-          onReport={() => showToast("Report sent to the moderators.")}
-          onComingSoon={() => showToast("Org and profile pages come later.")}
-        />
-      )}
-
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {openEvent && <EventModal event={openEvent} onClose={closeModal} onDeleted={onDeleted} />}
     </>
   );
 }

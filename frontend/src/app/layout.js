@@ -1,7 +1,8 @@
 import "./globals.css";
+import AppProvider from "@/components/AppProvider";
 
 export const metadata = {
-  title: "UVA Events Board",
+  title: { default: "UVA Events Board", template: "%s · UVA Events Board" },
   description: "Events around UVA, pinned to one board.",
 };
 
@@ -17,7 +18,9 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href={FONTS} />
       </head>
-      <body>{children}</body>
+      <body>
+        <AppProvider>{children}</AppProvider>
+      </body>
     </html>
   );
 }

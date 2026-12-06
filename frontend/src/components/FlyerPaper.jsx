@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Motif from "@/components/Motif";
-import { SHAPE, dow, md, tm, toDate, rng, pick, seedOf } from "@/lib/board";
+import { shapeOf, dow, md, tm, toDate, rng, pick, seedOf } from "@/lib/board";
 
 // A flyer title can hold "|" to force line breaks.
 function Lines({ text }) {
@@ -16,7 +16,12 @@ const when = (e) => {
   const d = toDate(e.s);
   return { d, day: `${dow(d)} ${md(d)}`, time: tm(d) };
 };
-const firstSentence = (text) => text.split(".")[0];
+const firstSentence = (text) => (text || "").split(".")[0];
+// Location after a separator, or nothing when the event has no location.
+const at = (e, sep = " · ") => (e.loc ? `${sep}${e.loc}` : "");
+const kicker = (e) => e.k || e.org || e.tags?.[0] || "";
+// Short ticket number from any id (numbers or uuids).
+const ticketNo = (id) => String(id).replace(/-/g, "").slice(0, 5).toUpperCase();
 
 const RANSOM_FONTS = ["'Archivo Black'", "'Bebas Neue'", "'Abril Fatface'", "'Special Elite'", "Shrikhand", "'Permanent Marker'", "Georgia"];
 const RANSOM_BG = ["#fff", "#fde047", "#111", "#ef4444", "#60a5fa", "#f9a8d4", "#fef3c7", "#86efac"];
@@ -28,7 +33,7 @@ const TEMPLATES = {
     return (
       <>
         <div className="mo-w"><Motif name={e.m} color={e.c[2]} /></div>
-        <div className="k">{e.k || e.org}</div>
+        <div className="k">{kicker(e)}</div>
         <h3><Lines text={e.t} /></h3>
         <div className="f">
           <b>{w.day} · {w.time}</b>
@@ -41,9 +46,9 @@ const TEMPLATES = {
     const w = when(e);
     return (
       <>
-        <div className="k">{e.k || e.org}</div>
+        <div className="k">{kicker(e)}</div>
         <h3><Lines text={e.t} /></h3>
-        <div className="f"><b>{w.day}</b>{w.time} · {e.loc}</div>
+        <div className="f"><b>{w.day}</b>{w.time}{at(e)}</div>
       </>
     );
   },
@@ -54,7 +59,9 @@ const TEMPLATES = {
         <h3><Lines text={e.t} /></h3>
         <span className="u" />
         <p>
-          <b>{w.day}</b> @ {w.time}<br />{e.loc}<br />{firstSentence(e.d)}!
+          <b>{w.day}</b> @ {w.time}
+          {e.loc && <><br />{e.loc}</>}
+          {e.d && <><br />{firstSentence(e.d)}!</>}
         </p>
       </>
     );
@@ -63,10 +70,10 @@ const TEMPLATES = {
     const w = when(e);
     return (
       <>
-        <div className="k">{e.k || e.org}</div>
+        <div className="k">{kicker(e)}</div>
         <h3><Lines text={e.t} /></h3>
         {e.m && <div className="mo-w"><Motif name={e.m} color={e.c[0]} /></div>}
-        <p>{w.day}, {w.time}<br />{e.loc}</p>
+        <p>{w.day}, {w.time}{e.loc && <><br />{e.loc}</>}</p>
         <div className="tabs">
           {Array.from({ length: 7 }, (_, i) => (
             <span key={i} className={i === 2 || i === 5 ? "gone" : ""}>{e.name} · {md(w.d)}</span>
@@ -79,7 +86,7 @@ const TEMPLATES = {
     const w = when(e);
     return (
       <>
-        <div className="k">{e.k || e.org}</div>
+        <div className="k">{kicker(e)}</div>
         {e.m && <div className="mo-w"><Motif name={e.m} color={e.c[1]} /></div>}
         <h3><Lines text={e.t} /></h3>
         <div className="f">{w.day} · {w.time}<small>{e.loc}</small></div>
@@ -93,11 +100,11 @@ const TEMPLATES = {
         <div className="main">
           <div className="k">{(e.k || "Admit one").toUpperCase()}</div>
           <h3><Lines text={e.t} /></h3>
-          <div className="f">{w.day} · {w.time} · {e.loc} · {e.org}</div>
+          <div className="f">{[`${w.day} · ${w.time}`, e.loc, e.org].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="stub">
           <span>Admit one</span>
-          <span>No. 00{e.id}</span>
+          <span>No. {ticketNo(e.id)}</span>
           <i className="bar" />
         </div>
       </>
@@ -108,7 +115,7 @@ const TEMPLATES = {
     return (
       <>
         <h3><Lines text={e.t} /></h3>
-        <p>{w.day}<br />{w.time}<br />{e.loc}</p>
+        <p>{w.day}<br />{w.time}{e.loc && <><br />{e.loc}</>}</p>
         <div className="mo-w"><Motif name={e.m} color="#0006" /></div>
       </>
     );
@@ -130,11 +137,11 @@ const TEMPLATES = {
         <div className="mast"><span>Vol. XII · {md(w.d)}</span><b>Campus Bulletin</b><span>Free</span></div>
         <h3><Lines text={e.t} /></h3>
         <div className="cols">
-          <p>{e.d}</p>
+          <p>{e.d || `${e.name}. All are welcome.`}</p>
           <div>
             <div className="ht"><div className="mo-w"><Motif name={e.m} color={e.c[0]} /></div></div>
             <p style={{ marginTop: "2cqw" }}>
-              <b>{w.day}, {w.time}.</b> {e.loc}. Hosted by {e.org}.
+              <b>{w.day}, {w.time}.</b> {e.loc && `${e.loc}. `}{e.org && `Hosted by ${e.org}.`}
             </p>
           </div>
         </div>
@@ -170,7 +177,7 @@ const TEMPLATES = {
           ))}
         </h3>
         <span className="lab">{w.day} {w.time}</span>
-        <span className="lab">{e.loc}</span>
+        {e.loc && <span className="lab">{e.loc}</span>}
       </>
     );
   },
@@ -180,10 +187,10 @@ const TEMPLATES = {
       <>
         <h3>{e.t}</h3>
         <dl>
-          <dt>WHAT</dt><dd>{firstSentence(e.d)}.</dd>
-          <dt>WHEN</dt><dd>{w.day}, {w.time} to {tm(toDate(e.e))}</dd>
-          <dt>WHERE</dt><dd>{e.loc}</dd>
-          <dt>WHO</dt><dd>{e.org}</dd>
+          <dt>WHAT</dt><dd>{e.d ? `${firstSentence(e.d)}.` : e.name}</dd>
+          <dt>WHEN</dt><dd>{w.day}, {w.time}{e.e && ` to ${tm(toDate(e.e))}`}</dd>
+          {e.loc && <><dt>WHERE</dt><dd>{e.loc}</dd></>}
+          {(e.org || e.by) && <><dt>WHO</dt><dd>{e.org || e.by}</dd></>}
         </dl>
         <span className="stamp">All welcome</span>
       </>
@@ -193,18 +200,20 @@ const TEMPLATES = {
     const w = when(e);
     return (
       <div className="card">
-        <div className="k">{e.k || e.org}</div>
+        <div className="k">{kicker(e)}</div>
         <h3><Lines text={e.t} /></h3>
-        <div className="f"><b>{w.day}</b>{w.time} · {e.loc}</div>
+        <div className="f"><b>{w.day}</b>{w.time}{at(e)}</div>
       </div>
     );
   },
+  // An uploaded poster image. Its aspect ratio is measured before layout (see lib/posters.js).
+  poster: (e) => <img src={e.poster} alt={`Poster for ${e.name}`} draggable={false} />,
 };
 
 // The paper itself: background, colours and the template's content.
 export default function FlyerPaper({ event }) {
-  const style = { "--ar": SHAPE[event.tpl][1] };
-  event.c.forEach((c, i) => (style[`--c${i + 1}`] = c));
+  const style = { "--ar": shapeOf(event)[1] };
+  (event.c ?? []).forEach((c, i) => (style[`--c${i + 1}`] = c));
   if (event.fs) style["--fs"] = event.fs;
   return (
     <div className={`paper t-${event.tpl}`} style={style}>

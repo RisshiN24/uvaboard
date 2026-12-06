@@ -8,6 +8,7 @@ const MODES = [
 ];
 
 // Bottom dock: search, All / Tailored, and the filter drop-up (tags, org, dates, sort).
+// `tags` and `orgs` are lists of { id, name }; filters hold ids.
 export default function SearchDock({ filters, setFilters, tags, orgs }) {
   const [open, setOpen] = useState(false);
   const [caret, setCaret] = useState(150);
@@ -56,9 +57,10 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
             Filters <small>Tags, org, dates and sort order.</small>
           </div>
           <div className="row" aria-label="Tags">
+            {tags.length === 0 && <small className="muted">No tags on the board yet.</small>}
             {tags.map((t) => (
-              <button key={t} className="chip" aria-pressed={filters.tags.has(t)} onClick={() => toggleTag(t)}>
-                {t}
+              <button key={t.id} className="chip" aria-pressed={filters.tags.has(t.id)} onClick={() => toggleTag(t.id)}>
+                {t.name}
               </button>
             ))}
           </div>
@@ -67,7 +69,7 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
               Org{" "}
               <select value={filters.org} onChange={(ev) => update({ org: ev.target.value })}>
                 <option value="">Any org</option>
-                {orgs.map((o) => <option key={o}>{o}</option>)}
+                {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
             </label>
             <label>From <input type="date" value={filters.from} onChange={(ev) => update({ from: ev.target.value })} /></label>
