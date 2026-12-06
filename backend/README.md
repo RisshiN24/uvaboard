@@ -1,11 +1,18 @@
 # UVABoard backend
 
-Run from the repository root:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
+From the repository root, create the virtual environment and install the backend
+dependencies:
 
 ```bash
-python3 -m venv backend/.venv
+uv venv backend/.venv
 source backend/.venv/bin/activate
-python -m pip install -r backend/requirements.txt
+uv pip install -r backend/requirements.txt
+```
+
+With the environment active, start the server from the repository root:
+
+```bash
 export UVABOARD_JWT_SECRET="$(openssl rand -hex 32)"
 python -m uvicorn backend.main:app --reload --env-file backend/.env
 ```
