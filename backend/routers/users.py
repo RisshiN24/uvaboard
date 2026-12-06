@@ -126,10 +126,8 @@ async def list_administered_orgs(user_id: CurrentUser):
     return res
 
 # I would assume that having this response model set would strip what musn't be sent
-@router.get("/{user_id}", response_model=UserProfile)
-async def get_user(user_id: UUID, actor_id: CurrentUser):
-    if user_id != actor_id:
-        raise account_mismatch()
+@router.get("/me", response_model=UserProfile)
+async def get_me(user_id: CurrentUser):
     try:
         user = await db_get_user(user_id)
     except Exception:
