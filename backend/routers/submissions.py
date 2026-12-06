@@ -8,7 +8,7 @@ from pydantic import Field
 from ..errors import connection_error
 from ..schemas import RequestBody, ShortText
 from ..security import OptionalUser, unauthorized
-from ..db.submissions import create_feedback, create_report
+from ..db.submissions import db_create_feedback, db_create_report
 
 router = APIRouter(tags=["Feedback and reports"])
 
@@ -42,7 +42,7 @@ async def create_feedback(data: Feedback, actor_id: OptionalUser):
     feedback_id = uuid4()
     submit_date = datetime.now(timezone.utc)
     try:
-        await create_feedback(feedback_id, data.content, data.stars, submit_date, data.event_id, data.user_id)
+        await db_create_feedback(feedback_id, data.content, data.stars, submit_date, data.event_id, data.user_id)
     except Exception:
         raise connection_error()
 
@@ -53,6 +53,6 @@ async def create_report(data: Report, actor_id: OptionalUser):
     report_id = uuid4()
     submit_date = datetime.now(timezone.utc)
     try:
-        await create_report(report_id, data.notes, data.category, submit_date, data.event_id, data.user_id)
+        await db_create_report(report_id, data.notes, data.category, submit_date, data.event_id, data.user_id)
     except Exception:
         raise connection_error()
