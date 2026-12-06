@@ -27,7 +27,8 @@ CREATE TABLE Events (
     event_name varchar(200) NOT NULL, 
     poster mediumblob NOT NULL,
     creation_date datetime NOT NULL,
-    event_date datetime NOT NULL
+    event_date datetime NOT NULL,
+    event_creator varchar(36) NOT NULL,
     CONSTRAINT fk_event_creator
     FOREIGN KEY (event_creator)
     REFERENCES Users(user_id)
