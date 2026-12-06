@@ -2750,22 +2750,6 @@ button.avatar[aria-expanded=true] {
   font-size: 13px;
 }
 
-.stamp-sm {
-  padding: 2px 8px;
-  border: 1.5px solid var(--mute);
-  border-radius: 4px;
-  color: var(--mute);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.stamp-sm.uva {
-  border-color: #e57200;
-  color: #c2410c;
-}
-
 .org-foot {
   display: flex;
   flex-wrap: wrap;
@@ -2864,45 +2848,6 @@ button.avatar[aria-expanded=true] {
   font-size: 13px;
 }
 
-/* UVA org / Independent choice */
-.choice {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.choice label {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: 14px 14px 12px 42px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  cursor: pointer;
-}
-
-.choice label.on {
-  border-color: var(--text);
-  box-shadow: 0 0 0 1px var(--text);
-}
-
-.choice input {
-  position: absolute;
-  left: 14px;
-  top: 16px;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--text);
-}
-
-.choice small {
-  color: var(--mute);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.35;
-}
-
 /* Feedback page */
 .sent {
   padding: 10px 0;
@@ -2934,8 +2879,7 @@ button.avatar[aria-expanded=true] {
     padding: 22px 18px 18px;
   }
 
-  .two,
-  .choice {
+  .two {
     grid-template-columns: 1fr;
   }
 

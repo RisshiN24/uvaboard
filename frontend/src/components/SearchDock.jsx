@@ -7,9 +7,9 @@ const MODES = [
   { id: "tailored", label: "Tailored" },
 ];
 
-// Bottom dock: search, All / Tailored, and the filter drop-up (tags, org, dates, sort).
-// `tags` and `orgs` are lists of { id, name }; filters hold ids.
-export default function SearchDock({ filters, setFilters, tags, orgs }) {
+// Bottom dock: search, All / Tailored, and the tag filter drop-up.
+// `tags` is the tag catalog as { id, name }; filters.tags holds tag ids.
+export default function SearchDock({ filters, setFilters, tags }) {
   const [open, setOpen] = useState(false);
   const [caret, setCaret] = useState(150);
   const dockRef = useRef(null);
@@ -17,7 +17,7 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
   const popRef = useRef(null);
 
   const update = (patch) => setFilters((f) => ({ ...f, ...patch }));
-  const activeCount = filters.tags.size + (filters.org ? 1 : 0) + (filters.from ? 1 : 0) + (filters.to ? 1 : 0);
+  const activeCount = filters.tags.size;
 
   const showPopup = (v) => {
     if (v && dockRef.current && btnRef.current) {
@@ -52,39 +52,25 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
   return (
     <div className="dock" ref={dockRef}>
       {open && (
-        <div className="filters" role="dialog" aria-label="Filters" ref={popRef} style={{ "--caret": `${caret}px` }}>
+        <div className="filters" role="dialog" aria-label="Filter by tag" ref={popRef} style={{ "--caret": `${caret}px` }}>
           <div className="fhead">
-            Filters <small>Tags, org, dates and sort order.</small>
+            Tags <small>Show events with any of these tags.</small>
           </div>
           <div className="row" aria-label="Tags">
-            {tags.length === 0 && <small className="muted">No tags on the board yet.</small>}
+            {tags.length === 0 && <small className="muted">No tags yet.</small>}
             {tags.map((t) => (
               <button key={t.id} className="chip" aria-pressed={filters.tags.has(t.id)} onClick={() => toggleTag(t.id)}>
                 {t.name}
               </button>
             ))}
           </div>
-          <div className="row">
-            <label>
-              Org{" "}
-              <select value={filters.org} onChange={(ev) => update({ org: ev.target.value })}>
-                <option value="">Any org</option>
-                {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </select>
-            </label>
-            <label>From <input type="date" value={filters.from} onChange={(ev) => update({ from: ev.target.value })} /></label>
-            <label>To <input type="date" value={filters.to} onChange={(ev) => update({ to: ev.target.value })} /></label>
-            <label>
-              Sort{" "}
-              <select value={filters.sort} onChange={(ev) => update({ sort: ev.target.value })}>
-                <option value="date">By date</option>
-                <option value="az">A to Z</option>
-              </select>
-            </label>
-            <button className="linkbtn" onClick={() => update({ tags: new Set(), org: "", from: "", to: "" })}>
-              Clear filters
-            </button>
-          </div>
+          {filters.tags.size > 0 && (
+            <div className="row">
+              <button className="linkbtn" onClick={() => update({ tags: new Set() })}>
+                Clear tags
+              </button>
+            </div>
+          )}
         </div>
       )}
       <div className="dock-bar">
@@ -95,13 +81,13 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
           </svg>
           <input
             type="search"
-            placeholder="Search events, orgs, places…"
+            placeholder="Search events by name…"
             aria-label="Search events"
             value={filters.q}
             onChange={(ev) => update({ q: ev.target.value })}
           />
         </label>
-        <div className="seg" role="group" aria-label="Filter">
+        <div className="seg" role="group" aria-label="Board">
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -115,7 +101,7 @@ export default function SearchDock({ filters, setFilters, tags, orgs }) {
         <button
           ref={btnRef}
           className="fbtn"
-          aria-label="Filters"
+          aria-label="Filter by tag"
           aria-expanded={open}
           onClick={() => showPopup(!open)}
         >

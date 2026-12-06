@@ -56,22 +56,16 @@ export const fullDate = (d) =>
   tm(d);
 
 // ---------- filtering ----------
-// f.tags is a Set of tag ids, f.org an org id, interests a list of tag ids.
+// Name and tag filters run on the server (GET /events). This keeps the saved-only view and the
+// Tailored mode (any of the user's interest tag ids), then sorts soonest first.
 export function filterEvents(events, f, interests) {
-  const q = f.q.trim().toLowerCase();
-  const list = events.filter((e) => {
-    if (f.savedOnly && !f.saved.has(e.id)) return false;
-    if (q && ![e.name, e.org, e.loc, e.d, e.by, ...e.tags].join(" ").toLowerCase().includes(q)) return false;
-    if (f.mode === "tailored" && !e.tagIds.some((t) => interests.includes(t))) return false;
-    if (f.tags.size && !e.tagIds.some((t) => f.tags.has(t))) return false;
-    if (f.org && e.orgId !== f.org) return false;
-    if (f.from && e.s.slice(0, 10) < f.from) return false;
-    if (f.to && e.s.slice(0, 10) > f.to) return false;
-    return true;
-  });
-  return list.sort(
-    f.sort === "az" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => a.s.localeCompare(b.s)
-  );
+  return events
+    .filter((e) => {
+      if (f.savedOnly && !f.saved.has(e.id)) return false;
+      if (f.mode === "tailored" && !e.tagIds.some((t) => interests.includes(t))) return false;
+      return true;
+    })
+    .sort((a, b) => a.s.localeCompare(b.s));
 }
 
 // ---------- layout ----------
@@ -80,7 +74,7 @@ export function filterEvents(events, f, interests) {
 // The board is cut into thin horizontal rows. For each row, `front` holds the x where the next
 // flyer could start. Each flyer goes to the leftmost run of rows it fits in, so the board reads
 // soonest-first from left to right. A small random gap (sometimes negative) gives the slight overlap.
-export function packBoard(events, { boardHeight, viewportWidth, byDate }) {
+export function packBoard(events, { boardHeight, viewportWidth }) {
   const narrow = viewportWidth < 600;
   const DAY_STRIP = 26; // room for the day labels along the bottom
   const ROW_HEIGHT = 6;
@@ -105,7 +99,7 @@ export function packBoard(events, { boardHeight, viewportWidth, byDate }) {
 
     // Start a new month: leave a gap, then line every row up behind the month label.
     const monthKey = event.s.slice(0, 7);
-    if (byDate && monthKey !== currentMonth) {
+    if (monthKey !== currentMonth) {
       const start = currentMonth ? Math.max(...front) + MONTH_GAP : EDGE_PAD;
       const date = toDate(event.s);
       currentMonth = monthKey;
@@ -152,7 +146,7 @@ export function packBoard(events, { boardHeight, viewportWidth, byDate }) {
     positions[event.id] = { x, y, w: width };
 
     // Day label under the flyer, unless the previous label is too close.
-    if (byDate && x > lastDayLabelX + 78) {
+    if (x > lastDayLabelX + 78) {
       const date = toDate(event.s);
       lastDayLabelX = x;
       days.push({ key: event.id, x: x + 4, dow: dow(date).toUpperCase(), day: date.getDate() });

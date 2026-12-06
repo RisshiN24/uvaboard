@@ -29,7 +29,6 @@ const FIELD_LABELS = {
   stars: "Stars",
   category: "Category",
   notes: "Notes",
-  uva_status: "UVA status",
 };
 
 // Turn a FastAPI error body into one readable sentence.

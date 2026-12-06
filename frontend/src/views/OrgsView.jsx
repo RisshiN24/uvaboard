@@ -7,19 +7,12 @@ import { EmptyNote, ErrorNote, Page, PageTitle, Spinner, useLoad } from "@/compo
 import { api } from "@/lib/api";
 import { eventOrgId } from "@/lib/api/normalize";
 
-const KINDS = [
-  ["all", "All"],
-  ["uva", "UVA orgs"],
-  ["ind", "Independent"],
-];
-
 // Directory of every organization.
 export default function OrgsView() {
   const { myOrgs } = useApp();
   const orgs = useLoad(() => api.orgs(), []);
   const events = useLoad(() => api.events(), []);
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState("all");
 
   const counts = useMemo(() => {
     if (!events.data || !orgs.data) return null;
@@ -33,12 +26,8 @@ export default function OrgsView() {
   }, [events.data, orgs.data]);
 
   const mine = new Set(myOrgs.map((o) => o.id));
-  const list = (orgs.data ?? []).filter((o) => {
-    if (q.trim() && !o.name.toLowerCase().includes(q.trim().toLowerCase())) return false;
-    if (kind === "uva" && !o.uva) return false;
-    if (kind === "ind" && o.uva) return false;
-    return true;
-  });
+  const query = q.trim().toLowerCase();
+  const list = (orgs.data ?? []).filter((o) => !query || o.name.toLowerCase().includes(query));
 
   return (
     <Page active="orgs">
@@ -54,11 +43,6 @@ export default function OrgsView() {
           </svg>
           <input type="search" placeholder="Search organizations…" aria-label="Search organizations" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <div className="seg" role="group" aria-label="Kind of org">
-          {KINDS.map(([id, label]) => (
-            <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>
-          ))}
-        </div>
       </div>
 
       {orgs.error ? (
@@ -73,7 +57,7 @@ export default function OrgsView() {
         <ul className="org-grid">
           {list.map((o, i) => (
             <li key={o.id}>
-            <OrgBadge org={o} index={i} count={counts ? counts.get(o.id) ?? 0 : undefined} admin={mine.has(o.id)} />
+              <OrgBadge org={o} index={i} count={counts ? counts.get(o.id) ?? 0 : undefined} admin={mine.has(o.id)} />
             </li>
           ))}
         </ul>

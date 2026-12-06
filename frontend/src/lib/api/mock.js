@@ -409,6 +409,17 @@ route("GET", "/orgs/:id/events", ({ user, params }) => {
   return eventsOut(db.events.filter((e) => ids.has(e.event_id)));
 });
 
+route("POST", "/orgs/:id/events", ({ user, params, json }) => {
+  const me = user();
+  findOrg(params.id);
+  if (!isAdmin(me, params.id)) fail(403, "Organization admin required.");
+  checkEvents(json?.event_ids);
+  for (const id of json.event_ids) {
+    if (!db.orgEvents.some(([o, e]) => o === params.id && e === id)) db.orgEvents.push([params.id, id]);
+  }
+  return [204, null];
+});
+
 route("DELETE", "/orgs/:id/events", ({ user, params, json }) => {
   const me = user();
   findOrg(params.id);
@@ -425,13 +436,12 @@ route("PATCH", "/orgs/:id", ({ user, params, json }) => {
   const me = user();
   const org = findOrg(params.id);
   if (!isAdmin(me, params.id)) fail(403, "Forbidden - you are not an admin of this org.");
-  checkName(json?.name);
-  if (typeof json.uva_status !== "boolean") invalid("uva_status", "Input should be a valid boolean");
+  if (json?.name == null) return null;
+  checkName(json.name);
   if (db.orgs.some((o) => o.org_id !== org.org_id && o.org_name.toLowerCase() === json.name.trim().toLowerCase())) {
     fail(409, "An organization with that name already exists.");
   }
   org.org_name = json.name.trim();
-  org.uva_status = json.uva_status;
   return null;
 });
 

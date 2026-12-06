@@ -144,9 +144,10 @@ export const api = {
   // ---------- tags and orgs ----------
   tags: loadTagCatalog,
   orgs: async () => toList(await send("GET", "/orgs"), toOrg).sort((a, b) => a.name.localeCompare(b.name)),
-  updateOrg: (orgId, { name, uva }) => send("PATCH", `/orgs/${orgId}`, { json: { name, uva_status: uva } }),
+  renameOrg: (orgId, name) => send("PATCH", `/orgs/${orgId}`, { json: { name } }),
   deleteOrg: (orgId) => send("DELETE", `/orgs/${orgId}`),
   orgEvents: async (orgId) => events(await send("GET", `/orgs/${orgId}/events`)),
+  linkOrgEvents: (orgId, ids) => send("POST", `/orgs/${orgId}/events`, { json: { event_ids: ids } }),
   unlinkOrgEvents: (orgId, ids) => send("DELETE", `/orgs/${orgId}/events`, { json: { event_ids: ids } }),
 
   // ---------- events ----------
