@@ -7,11 +7,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from ..db.events import check_event, get_events
-from ..db.orgs import is_org_admin
-from ..db.tags import check_tag
+from ..db.events import db_check_event, db_get_events, db_create_event, db_update_event, db_delete_events
+from ..db.orgs import db_is_org_admin
+from ..db.tags import db_check_tag
 
-from ..schemas import EventIDs, OrgID, TagID, TagIDs
+from ..schemas import EventIDs, OrgID, TagID
 from ..security import CurrentUser
 from ..errors import connection_error, id_lookup_pending
 
@@ -43,13 +43,13 @@ def validate_poster(poster: UploadFile) -> bytes:
 async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
     tag_ids: Annotated[list[TagID] | None, Query()] = None,
-    org_id: Annotated[OrgID | None, Query()] = None,
 ):
     current_time = datetime.now(timezone.utc)
     try:
-        res = await get_events(name, tag_ids, current_time)
+        res = await db_get_events(name, tag_ids, current_time)
     except Exception:
         connection_error()
+    # TODO: review unbound issue
     return res
 
 
@@ -62,23 +62,25 @@ async def create_event(
     requested_tag_ids: Annotated[list[TagID] | None, Form(alias="tag_ids")] = None,
     org_id: Annotated[OrgID | None, Form()] = None,
 ):
-    # TODO: Wire the submitted tag IDs and org_id into the handwritten event creation logic.
+
     poster_bytes = await run_in_threadpool(validate_poster, poster)
     event_id = uuid4()
     creation_date = datetime.now(timezone.utc)
 
     try:
-        admin_status = await is_org_admin(user_id, org_id)
-        if not admin_status:
-             raise HTTPException(403, "Not authorized to link this event to specified org.")
-        for tag_id in requested_tag_ids:
-            found_tag_id = await check_tag(tag_id)
-            if found_tag_id is None:
-                raise HTTPException(404, "Not all tags provided are proper.")
-        
+        if org_id:
+            admin_status = await db_is_org_admin(user_id, org_id)
+            if not admin_status:
+                raise HTTPException(403, "Not authorized to link this event to specified org.")
+        if requested_tag_ids:
+            for tag_id in requested_tag_ids:
+                found_tag_id = await db_check_tag(tag_id)
+                if found_tag_id is None:
+                    raise HTTPException(404, "Not all tags provided are proper.")
+            
         # If requested tag_ids and org_id are valid, then create event
 
-        await create_event(event_id, name, poster, event_date, creation_date, user_id, requested_tag_ids, org_id)
+        await db_create_event(event_id, name, poster, event_date, creation_date, user_id, requested_tag_ids, org_id)
     except Exception:
         connection_error()
     
@@ -89,11 +91,10 @@ async def delete_events(data: EventIDs, user_id: CurrentUser):
     # Verify event_ids are good using check_event()
     try:
         for event_id in data.event_ids:
-            found_event_id = await check_event(event_id)
+            found_event_id = await db_check_event(event_id)
             if found_event_id is None:
                 raise HTTPException(404, "Not all events provided are proper.")
-        await delete_events(user_id, event_ids)
-        await cnx.commit()
+        await db_delete_events(user_id, data.event_ids)
     except Exception:
         connection_error()
 
@@ -105,44 +106,32 @@ async def update_event(
     name: Annotated[str | None, Form(max_length=200)] = None,
     poster: Annotated[UploadFile | None, File()] = None,
     event_date: Annotated[datetime | None, Form()] = None,
+    add_tag_ids: Annotated[list[TagID] | None, Form()] = None,
+    remove_tag_ids: Annotated[list[TagID] | None, Form()] = None,
 ):
     poster_bytes = await run_in_threadpool(validate_poster, poster) if poster is not None else None
     
-    # TODO: Update the handwritten org update logic to use org_id, then remove the dependency.
     try:
-        found_event_id = await check_event(event_id)
+        found_event_id = await db_check_event(event_id)
     except Exception:
         raise connection_error()
 
     if found_event_id is None:
         raise HTTPException(404, "Event presented is not valid.")
 
+    # Verify tag_ids passed are good
+    if add_tag_ids:
+        for tag_id in add_tag_ids:
+            found_tag_id = await db_check_tag(tag_id)
+            if found_tag_id is None:
+                raise HTTPException(404, "Not all tags provided are proper.")
+    if remove_tag_ids:
+        for tag_id in remove_tag_ids:
+            found_tag_id = await db_check_tag(tag_id)
+            if found_tag_id is None:
+                raise HTTPException(404, "Not all tags provided are proper.")
+
     try:
-        await update_event(event_id, user_id, name, poster, event_date)
+        await db_update_event(event_id, name, poster_bytes, event_date, add_tag_ids, remove_tag_ids)
     except Exception:
         raise connection_error()
-
-
-@router.post("/{event_id}/tags", status_code=201)
-async def add_event_tags(event_id: UUID, data: TagIDs, user_id: CurrentUser):
-    try:
-        for tag_id in data.tag_ids:
-            found_tag_id = await check_tag(tag_id)
-            if found_tag_id is None:
-                raise HTTPException(404, "Not all tags provided are proper.")
-        await add_event_tags(event_id, tag_ids)
-    except Exception:
-        connection_error()
-
-
-
-@router.delete("/{event_id}/tags", status_code=204)
-async def delete_event_tags(event_id: UUID, data: TagIDs, user_id: CurrentUser):
-    try:
-        for tag_id in data.tag_ids:
-            found_tag_id = await check_tag(tag_id)
-            if found_tag_id is None:
-                raise HTTPException(404, "Not all tags provided are proper.")
-        await delete_event_tags(event_id, tag_ids)
-    except Exception:
-        connection_error()
