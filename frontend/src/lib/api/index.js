@@ -82,7 +82,25 @@ async function send(method, path, { query, json, form } = {}) {
   return body;
 }
 
-const events = (rows) => toList(rows, toEvent, BASE);
+let tagCatalog;
+
+function loadTagCatalog() {
+  tagCatalog ??= send("GET", "/tags")
+    .then((rows) => toList(rows, toTag).sort((a, b) => a.name.localeCompare(b.name)))
+    .catch((error) => {
+      tagCatalog = undefined;
+      throw error;
+    });
+  return tagCatalog;
+}
+
+async function events(rows) {
+  const needsCatalog = Array.isArray(rows) && rows.some((row) =>
+    row.tag_ids?.length || row.tag_names?.length || row.tags?.some((tag) => typeof tag === "string")
+  );
+  const catalog = needsCatalog ? await loadTagCatalog().catch(() => []) : [];
+  return toList(rows, toEvent, catalog);
+}
 
 function eventForm({ name, poster, date, tagIds, orgId }) {
   const form = new FormData();
@@ -124,20 +142,21 @@ export const api = {
   myOrgs: async () => toList(await send("GET", "/users/me/orgs"), toOrg),
 
   // ---------- tags and orgs ----------
-  tags: async () => toList(await send("GET", "/tags"), toTag).sort((a, b) => a.name.localeCompare(b.name)),
+  tags: loadTagCatalog,
   orgs: async () => toList(await send("GET", "/orgs"), toOrg).sort((a, b) => a.name.localeCompare(b.name)),
-  createOrg: async ({ name, uva }) => {
-    const res = await send("POST", "/orgs", { json: { name, uva_status: uva } });
-    return res && typeof res === "object" && !Array.isArray(res) ? toOrg(res) : null;
-  },
   updateOrg: (orgId, { name, uva }) => send("PATCH", `/orgs/${orgId}`, { json: { name, uva_status: uva } }),
   deleteOrg: (orgId) => send("DELETE", `/orgs/${orgId}`),
   orgEvents: async (orgId) => events(await send("GET", `/orgs/${orgId}/events`)),
   unlinkOrgEvents: (orgId, ids) => send("DELETE", `/orgs/${orgId}/events`, { json: { event_ids: ids } }),
 
   // ---------- events ----------
-  events: async ({ name, tagIds, orgId } = {}) =>
-    events(await send("GET", "/events", { query: { name, tag_ids: tagIds, org_id: orgId } })),
+  events: async ({ name, tagIds } = {}) =>
+    events(await send("GET", "/events", { query: { name, tag_ids: tagIds } })),
+  async event(eventId) {
+    const id = eventId.toLowerCase();
+    const rows = await events(await send("GET", "/events", { query: { event_id: id } }));
+    return rows.find((event) => event.id === id) ?? null;
+  },
   createEvent: (data) => send("POST", "/events", { form: eventForm(data) }),
   updateEvent(eventId, { name, poster, date, addTagIds, removeTagIds }) {
     const form = eventForm({ name, poster, date });

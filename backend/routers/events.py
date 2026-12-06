@@ -11,7 +11,7 @@ from ..db.events import db_check_event, db_get_events, db_create_event, db_updat
 from ..db.orgs import db_is_org_admin
 from ..db.tags import db_check_tag
 
-from ..schemas import EventDetails, EventIDs, OrgID, TagID
+from ..schemas import EventDetails, EventIDs, EventTimestamp, OrgID, TagID
 from ..security import CurrentUser
 from ..errors import connection_error, event_not_found, org_admin_required, tag_not_found
 
@@ -58,7 +58,7 @@ async def create_event(
     user_id: CurrentUser,
     name: Annotated[str, Form(max_length=200)],
     poster: Annotated[UploadFile, File()],
-    event_date: Annotated[datetime, Form()],
+    event_date: Annotated[EventTimestamp, Form()],
     requested_tag_ids: Annotated[list[TagID] | None, Form(alias="tag_ids")] = None,
     org_id: Annotated[OrgID | None, Form()] = None,
 ):
@@ -108,7 +108,7 @@ async def update_event(
     user_id: CurrentUser,
     name: Annotated[str | None, Form(max_length=200)] = None,
     poster: Annotated[UploadFile | None, File()] = None,
-    event_date: Annotated[datetime | None, Form()] = None,
+    event_date: Annotated[EventTimestamp | None, Form()] = None,
     add_tag_ids: Annotated[list[TagID] | None, Form()] = None,
     remove_tag_ids: Annotated[list[TagID] | None, Form()] = None,
 ):

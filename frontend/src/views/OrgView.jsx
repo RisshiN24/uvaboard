@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { orgColor, orgInitials, uvaLabel } from "@/components/OrgBadge";
 import { Card, ConfirmButton, Count, EmptyNote, ErrorNote, Field, FlyerWall, FormError, Page, Spinner, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
+import { eventOrgId } from "@/lib/api/normalize";
 import { md, tm } from "@/lib/board";
 
 // Yes / No for "official UVA organization", as two radio pills.
@@ -70,7 +71,7 @@ function EditDetails({ org, onSaved }) {
   );
 }
 
-function LinkedEvents({ org }) {
+function LinkedEvents({ org, onUnlinked }) {
   const { toast } = useApp();
   const linked = useLoad(() => api.orgEvents(org.id), [org.id]);
   const [picked, setPicked] = useState(() => new Set());
@@ -88,6 +89,7 @@ function LinkedEvents({ org }) {
       await api.unlinkOrgEvents(org.id, ids);
       linked.setData((list) => list.filter((e) => !picked.has(e.id)));
       setPicked(new Set());
+      onUnlinked();
       toast(`Removed ${ids.length} event${ids.length === 1 ? "" : "s"} from ${org.name}`);
     } catch (err) {
       toast(err.message, "error");
@@ -176,9 +178,17 @@ export default function OrgView({ orgId }) {
   const { myOrgs, refreshUser, ready } = useApp();
   const router = useRouter();
   const orgs = useLoad(() => api.orgs(), [orgId]);
-  const events = useLoad(async () => (await api.events({ orgId })).filter((e) => e.orgId === orgId), [orgId]);
+  const events = useLoad(() => api.events(), [orgId]);
   const org = orgs.data?.find((o) => o.id === orgId);
   const admin = myOrgs.some((o) => o.id === orgId);
+  const incomplete = events.data?.some((event) =>
+    !eventOrgId(event, orgs.data ?? []) && (!event.orgKnown || event.org)
+  );
+  const adminEvents = useLoad(
+    async () => ({ orgId, events: await api.orgEvents(orgId) }),
+    [orgId],
+    ready && admin && Boolean(incomplete)
+  );
   const [manage, setManage] = useState(false);
   useEffect(() => setManage(false), [orgId]);
 
@@ -196,7 +206,12 @@ export default function OrgView({ orgId }) {
     );
   }
 
-  const upcoming = events.data ?? [];
+  const managedEvents = admin && incomplete && adminEvents.data?.orgId === orgId ? adminEvents.data.events : null;
+  const now = Date.now();
+  const upcoming = managedEvents
+    ? managedEvents.filter((event) => event.date.getTime() > now)
+    : events.data?.filter((event) => eventOrgId(event, orgs.data) === orgId);
+  const complete = upcoming && (!incomplete || managedEvents);
   return (
     <Page active="orgs">
       <p className="crumbs"><Link href="/orgs">← All organizations</Link></p>
@@ -207,7 +222,7 @@ export default function OrgView({ orgId }) {
           <p className="org-head-meta">
             <span className={`stamp-sm ${org.uva ? "uva" : ""}`}>{uvaLabel(org.uva)}</span>
             {org.created && <span>On the board since {org.created.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>}
-            {events.data && <span>{upcoming.length} upcoming</span>}
+            {complete && <span>{upcoming.length} upcoming</span>}
           </p>
         </div>
         {admin && (
@@ -230,7 +245,13 @@ export default function OrgView({ orgId }) {
                 refreshUser();
               }}
             />
-            <LinkedEvents org={org} />
+            <LinkedEvents
+              org={org}
+              onUnlinked={() => {
+                events.reload();
+                if (incomplete) adminEvents.reload();
+              }}
+            />
             <DeleteOrg
               org={org}
               onDeleted={async () => {
@@ -246,14 +267,28 @@ export default function OrgView({ orgId }) {
         <div className="psec-head"><div><h2>Upcoming events</h2></div></div>
         {events.error ? (
           <ErrorNote message={events.error} onRetry={events.reload} />
+        ) : admin && incomplete && adminEvents.loading ? (
+          <Spinner />
         ) : (
           <FlyerWall
-            events={events.data}
-            onDeleted={(id) => events.setData((l) => l.filter((e) => e.id !== id))}
+            events={upcoming}
+            onDeleted={(id) => {
+              events.setData((list) => list?.filter((event) => event.id !== id));
+              if (managedEvents) {
+                adminEvents.setData((state) => ({ ...state, events: state.events.filter((event) => event.id !== id) }));
+              }
+            }}
             empty={
-              <EmptyNote title="Nothing coming up">
-                <p>{org.name} has no upcoming events on the board.</p>
-              </EmptyNote>
+              complete ? (
+                <EmptyNote title="Nothing coming up">
+                  <p>{org.name} has no upcoming events on the board.</p>
+                </EmptyNote>
+              ) : (
+                <ErrorNote
+                  message={(admin && adminEvents.error) || "The event feed is missing organization information."}
+                  onRetry={admin && incomplete ? adminEvents.reload : events.reload}
+                />
+              )
             }
           />
         )}

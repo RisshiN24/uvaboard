@@ -186,10 +186,10 @@ function InterestsTab() {
 function OrgsTab() {
   const { myOrgs } = useApp();
   return (
-    <Section title="Your orgs" sub="Organizations you manage. Admins can post for the org and edit its page." actions={<Link className="btn pri" href="/orgs/new">Register an org</Link>}>
+    <Section title="Your orgs" sub="Organizations you manage. Admins can post for the org and edit its page.">
       {myOrgs.length === 0 ? (
         <EmptyNote title="You don't manage any orgs">
-          <p>Browse the <Link href="/orgs">org directory</Link>, or register yours.</p>
+          <p>Browse the <Link href="/orgs">org directory</Link>.</p>
         </EmptyNote>
       ) : (
         <ul className="org-grid">

@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { OrgBadge } from "@/components/OrgBadge";
 import { EmptyNote, ErrorNote, Page, PageTitle, Spinner, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
+import { eventOrgId } from "@/lib/api/normalize";
 
 const KINDS = [
   ["all", "All"],
@@ -22,10 +22,15 @@ export default function OrgsView() {
   const [kind, setKind] = useState("all");
 
   const counts = useMemo(() => {
-    const c = {};
-    for (const e of events.data ?? []) if (e.orgId) c[e.orgId] = (c[e.orgId] ?? 0) + 1;
-    return c;
-  }, [events.data]);
+    if (!events.data || !orgs.data) return null;
+    const result = new Map();
+    for (const event of events.data) {
+      const id = eventOrgId(event, orgs.data);
+      if (id) result.set(id, (result.get(id) ?? 0) + 1);
+      else if (!event.orgKnown || event.org) return null;
+    }
+    return result;
+  }, [events.data, orgs.data]);
 
   const mine = new Set(myOrgs.map((o) => o.id));
   const list = (orgs.data ?? []).filter((o) => {
@@ -37,10 +42,7 @@ export default function OrgsView() {
 
   return (
     <Page active="orgs">
-      <PageTitle
-        sub="Clubs, departments and groups posting on the board."
-        actions={<Link className="btn pri" href="/orgs/new">Register an org</Link>}
-      >
+      <PageTitle sub="Clubs, departments and groups posting on the board.">
         Organizations
       </PageTitle>
 
@@ -65,13 +67,13 @@ export default function OrgsView() {
         <Spinner />
       ) : list.length === 0 ? (
         <EmptyNote title={orgs.data.length ? "No orgs match" : "No organizations yet"}>
-          {orgs.data.length ? <p>Try a different search.</p> : <p><Link href="/orgs/new">Register the first one.</Link></p>}
+          {orgs.data.length > 0 && <p>Try a different search.</p>}
         </EmptyNote>
       ) : (
         <ul className="org-grid">
           {list.map((o, i) => (
             <li key={o.id}>
-              <OrgBadge org={o} index={i} count={events.data ? counts[o.id] ?? 0 : undefined} admin={mine.has(o.id)} />
+            <OrgBadge org={o} index={i} count={counts ? counts.get(o.id) ?? 0 : undefined} admin={mine.has(o.id)} />
             </li>
           ))}
         </ul>

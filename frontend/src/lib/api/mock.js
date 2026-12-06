@@ -401,19 +401,6 @@ route("DELETE", "/users/:id", ({ user, params }) => {
 route("GET", "/tags", () => db.tags.map(tagOut));
 route("GET", "/orgs", () => db.orgs.map(orgOut));
 
-route("POST", "/orgs", ({ user, json }) => {
-  const me = user();
-  checkName(json?.name);
-  if (typeof json.uva_status !== "boolean") invalid("uva_status", "Input should be a valid boolean");
-  if (db.orgs.some((o) => o.org_name.toLowerCase() === json.name.trim().toLowerCase())) {
-    fail(409, "An organization with that name already exists.");
-  }
-  const org = { org_id: uuid(), org_name: json.name.trim(), uva_status: json.uva_status, creation_date: nowIso() };
-  db.orgs.push(org);
-  db.orgAdmins.push([me, org.org_id]);
-  return [201, orgOut(org)];
-});
-
 route("GET", "/orgs/:id/events", ({ user, params }) => {
   const me = user();
   findOrg(params.id);
@@ -462,12 +449,12 @@ route("GET", "/events", ({ query }) => {
   const now = nowIso();
   const name = (query.get("name") || "").trim().toLowerCase();
   const tagIds = query.getAll("tag_ids");
-  const orgId = query.get("org_id");
+  const eventId = query.get("event_id");
   const list = db.events.filter((e) => {
     if (e.event_date <= now) return false;
+    if (eventId && e.event_id !== eventId) return false;
     if (name && !e.event_name.toLowerCase().includes(name)) return false;
     if (tagIds.length && !db.eventTags.some(([t, ev]) => ev === e.event_id && tagIds.includes(t))) return false;
-    if (orgId && !db.orgEvents.some(([o, ev]) => ev === e.event_id && o === orgId)) return false;
     return true;
   });
   return eventsOut(list);

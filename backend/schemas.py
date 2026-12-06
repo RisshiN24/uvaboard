@@ -1,15 +1,24 @@
 from base64 import b64encode
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, JsonValue, field_validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 Name = Annotated[str, Field(max_length=200)]
 OrgID = Annotated[str, Field(min_length=1, max_length=36)]
 TagID = Annotated[str, Field(min_length=1, max_length=36)]
 TagName = Annotated[str, Field(max_length=36)]
 ShortText = Annotated[str, Field(max_length=200)]
+
+
+def to_utc(value: datetime) -> datetime:
+    if value.utcoffset() is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+EventTimestamp = Annotated[datetime, AfterValidator(to_utc)]
 
 
 class RequestBody(BaseModel):
@@ -49,8 +58,8 @@ class UserProfile(BaseModel):
 class EventDetails(BaseModel):
     event_id: UUID
     event_name: Name = Field(validation_alias=AliasChoices("event_name", "name"))
-    event_date: datetime
-    creation_date: datetime
+    event_date: EventTimestamp
+    creation_date: EventTimestamp
     event_creator: UUID | None
     creator_name: Name | None = Field(default=None, validation_alias=AliasChoices("creator_name", "full_name"))
     tags: list[TagSummary | str] | None = None
@@ -63,7 +72,7 @@ class EventDetails(BaseModel):
     poster_url: str | None = None
     location: str | None = None
     description: str | None = None
-    end_date: datetime | None = Field(default=None, validation_alias=AliasChoices("end_date", "ends"))
+    end_date: EventTimestamp | None = Field(default=None, validation_alias=AliasChoices("end_date", "ends"))
     flyer: dict[str, JsonValue] | None = None
 
     @field_validator("poster", mode="before")

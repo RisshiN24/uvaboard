@@ -5,18 +5,14 @@
 //   - a plain array (a row tuple) in the column order of that table.
 // See frontend/README.md ("API contract") for the shape the frontend expects.
 
-// MySQL DATETIME values come back without a time zone. Set this to true if the backend
-// stores UTC and returns naive strings; leave false if it stores local (Eastern) wall-clock time.
-const NAIVE_DATES_ARE_UTC = false;
-
 const pad = (n) => String(n).padStart(2, "0");
 
-export function parseApiDate(value) {
+export function parseApiDate(value, assumeUtc = false) {
   if (value == null || value === "") return null;
   if (value instanceof Date) return value;
   let s = String(value).trim().replace(" ", "T");
   const naive = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s);
-  if (naive && NAIVE_DATES_ARE_UTC) s += "Z";
+  if (naive && assumeUtc) s += "Z";
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? null : d;
 }
@@ -26,13 +22,9 @@ export function localIso(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// A datetime-local input value ("2026-12-05T19:30") as ISO 8601 with the browser's UTC offset,
-// e.g. "2026-12-05T19:30:00-05:00". The wall-clock time is kept as typed.
+// Convert the browser's local input time to the same instant in UTC.
 export function toApiDate(localValue) {
-  const d = new Date(localValue);
-  const off = -d.getTimezoneOffset();
-  const sign = off >= 0 ? "+" : "-";
-  return `${localIso(d)}:00${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
+  return new Date(localValue).toISOString();
 }
 
 const first = (...values) => values.find((v) => v !== undefined && v !== null);
@@ -71,40 +63,68 @@ export function toUser(raw) {
   };
 }
 
-// Poster: a URL, a data URL, or base64 bytes. Anything else falls back to GET /events/{id}/poster.
-function posterUrl(raw, id, base) {
-  const p = first(raw.poster_url, raw.poster);
-  if (typeof p === "string" && p) {
-    if (/^(https?:|data:|blob:|\/)/.test(p)) return p;
-    if (/^[A-Za-z0-9+/=\s]+$/.test(p) && p.length > 100) {
-      const type = p.startsWith("iVBOR") ? "image/png" : "image/jpeg";
-      return `data:${type};base64,${p.replace(/\s/g, "")}`;
-    }
+function posterUrl(raw) {
+  const url = typeof raw.poster_url === "string" ? raw.poster_url.trim() : "";
+  if (url && /^(https?:|data:|blob:|\/)/i.test(url)) return url;
+
+  if (typeof raw.poster !== "string") return null;
+  const poster = raw.poster.trim();
+  const bytes = poster.replace(/\s/g, "");
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(bytes)) {
+    if (bytes.startsWith("iVBORw0KGgo")) return `data:image/png;base64,${bytes}`;
+    if (bytes.startsWith("/9j/")) return `data:image/jpeg;base64,${bytes}`;
   }
-  if (raw.poster_url === null) return null; // the API said there is no poster
-  return `${base}/events/${encodeURIComponent(id)}/poster`;
+  return /^(https?:|data:|blob:|\/)/i.test(poster) ? poster : null;
+}
+
+function eventTags(raw, catalog) {
+  const tags = raw.tags?.length ? raw.tags : raw.tag_names ?? [];
+  const ids = raw.tag_ids ?? [];
+  const known = new Map();
+  const unresolved = new Set();
+
+  for (let i = 0; i < Math.max(tags.length, ids.length); i++) {
+    const value = tags[i];
+    const tag = value && typeof value === "object" ? toTag(value) : null;
+    const id = tag?.id ?? ids[i];
+    const label = tag?.name ?? value;
+    let match = catalog.find((item) => item.id === (id ?? label));
+    if (!id && !match && label) {
+      const named = catalog.filter((item) => item.name === label);
+      if (named.length === 1) match = named[0];
+    }
+
+    const tagId = id ?? match?.id;
+    const name = label && label !== tagId ? label : match?.name ?? tagId;
+    if (tagId) known.set(tagId, name);
+    else if (label) unresolved.add(label);
+  }
+
+  // Keep labels aligned with their IDs for the board's filter controls.
+  const names = [...known.values()];
+  return { tags: [...names, ...[...unresolved].filter((name) => !names.includes(name))], tagIds: [...known.keys()] };
+}
+
+export function eventOrgId(event, orgs) {
+  if (event.orgId || !event.org) return event.orgId;
+  const named = orgs.filter((org) => org.name === event.org);
+  return named.length === 1 ? named[0].id : null;
 }
 
 // One event, in the shape the board and flyers use:
 //   id, name, s (local "YYYY-MM-DDTHH:mm"), date (Date), created (Date), creatorId, by (creator name),
 //   tags (names), tagIds, org (name), orgId, poster (URL or null),
 //   loc, d, e, links (shown only when the API sends them; not in the schema today).
-export function toEvent(raw, base = "/api") {
+export function toEvent(raw, catalog = []) {
   let o = raw;
   if (Array.isArray(raw)) {
     // Events table order: event_id, event_name, poster, creation_date, event_date, event_creator
     o = { event_id: raw[0], event_name: raw[1], poster: raw[2], creation_date: raw[3], event_date: raw[4], event_creator: raw[5] };
   }
   const id = String(first(o.event_id, o.id));
-  const date = parseApiDate(first(o.event_date, o.date)) ?? new Date();
-  const end = parseApiDate(first(o.end_date, o.ends));
-
-  let tags = first(o.tags, []);
-  if (!Array.isArray(tags)) tags = [];
-  let tagObjs = tags.map(toTag);
-  if (!tagObjs.length && Array.isArray(o.tag_names)) {
-    tagObjs = o.tag_names.map((n, i) => ({ id: String(o.tag_ids?.[i] ?? n), name: String(n) }));
-  }
+  const date = parseApiDate(first(o.event_date, o.date), true);
+  if (!date) throw new Error("The server returned a flyer without a valid event date.");
+  const end = parseApiDate(first(o.end_date, o.ends), true);
 
   const orgRaw = o.org && typeof o.org === "object" ? o.org : null;
   const orgId = first(orgRaw?.org_id, o.org_id, null);
@@ -116,14 +136,14 @@ export function toEvent(raw, base = "/api") {
     date,
     s: localIso(date),
     e: end ? localIso(end) : null,
-    created: parseApiDate(o.creation_date),
+    created: parseApiDate(o.creation_date, true),
     creatorId: first(o.event_creator, o.creator_id, null) && String(first(o.event_creator, o.creator_id)),
     by: first(o.creator_name, o.full_name, ""),
-    tags: tagObjs.map((t) => t.name),
-    tagIds: tagObjs.map((t) => t.id),
+    ...eventTags(o, catalog),
     org: orgName || "",
     orgId: orgId == null ? null : String(orgId),
-    poster: posterUrl(o, id, base),
+    orgKnown: ["org", "org_id", "org_name"].some((key) => Object.hasOwn(o, key)),
+    poster: posterUrl(o),
     loc: first(o.location, ""),
     d: first(o.description, ""),
     links: [],

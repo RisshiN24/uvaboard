@@ -62,9 +62,8 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
   const existing = useLoad(
     async () => {
       if (!editing) return null;
-      const mine = await api.myEvents();
-      let found = mine.find((e) => e.id === eventId);
-      if (!found) found = (await api.events()).find((e) => e.id === eventId);
+      let found = await api.event(eventId);
+      if (!found) found = (await api.myEvents()).find((e) => e.id === eventId.toLowerCase());
       if (!found) throw new Error("We couldn't find that flyer, or it isn't yours to edit.");
       return found;
     },
@@ -145,7 +144,7 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
       if (editing) {
         const before = new Set(ev.tagIds);
         const after = new Set(tagIds);
-        await api.updateEvent(eventId, {
+        await api.updateEvent(ev.id, {
           name: name.trim() !== ev.name ? name.trim() : undefined,
           date: date !== localIso(ev.date) ? date : undefined,
           poster: poster ?? undefined,
@@ -191,11 +190,11 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
                     <p className="static">{ev.org}</p>
                   </Field>
                 )
-              ) : (
+              ) : myOrgs.length > 0 && (
                 <Field
                   label="Post as"
                   htmlFor="evOrg"
-                  hint={myOrgs.length ? "Org admins can post on behalf of their org." : <>Run an org? <Link href="/orgs/new">Register it</Link> to post on its behalf.</>}
+                  hint="Org admins can post on behalf of their org."
                 >
                   <select id="evOrg" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
                     <option value="">Just me</option>
