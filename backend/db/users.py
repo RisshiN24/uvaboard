@@ -90,7 +90,13 @@ async def db_add_interests(user_id, tag_ids):
 async def db_list_interests(user_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
-            query = "SELECT tag_id FROM UserInterests WHERE user_id = %s"
+            query = """WITH user_interest_tag_ids AS (
+                SELECT tag_id FROM UserInterests WHERE user_id = %s
+            )
+            SELECT *
+            FROM Tags INNER JOIN user_interest_tag_ids
+                ON user_interest_tag_ids.tag_id = Tags.tag_id
+            """
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchall()
