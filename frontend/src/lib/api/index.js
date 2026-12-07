@@ -1,6 +1,6 @@
 // The one place the frontend talks to the FastAPI backend.
 //
-// Live mode (default): requests go to /api/*, which next.config.mjs rewrites to the FastAPI server
+// Live mode (default): requests go to /api/*, which src/proxy.js rewrites to the FastAPI server
 // (API_URL, default http://127.0.0.1:8000). Same origin for the browser, so no CORS setup is needed.
 //
 // Mock mode (NEXT_PUBLIC_API_MODE=mock, `next dev` only): requests go to an in-browser fake of the
