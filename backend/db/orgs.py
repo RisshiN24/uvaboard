@@ -14,18 +14,6 @@ async def db_list_orgs():
                 raise Exception
             return res
 
-async def db_get_org_id(org_name):
-    async with await mysql.connector.aio.connect(**db_config) as cnx:
-        async with await cnx.cursor(dictionary=True) as cur:
-            query = "SELECT org_id FROM Orgs WHERE org_name = %s"
-            try:
-                await cur.execute(query, (org_name,))
-                res = await cur.fetchone()
-            except mysql.connector.Error as err:
-                logging.warning("%s", err)
-                raise Exception
-            return res
-
 async def db_is_org_admin(user_id, org_id):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
