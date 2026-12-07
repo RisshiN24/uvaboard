@@ -43,7 +43,7 @@ async def create_feedback(data: Feedback, actor_id: OptionalUser):
     feedback_id = uuid4()
     submit_date = datetime.now(timezone.utc)
     try:
-        await db_create_feedback(feedback_id, data.content, data.stars, submit_date, data.event_id, data.user_id)
+        await db_create_feedback(feedback_id, data.content, data.stars, submit_date, event_id=data.event_id, user_id=data.user_id)
     except Exception:
         raise connection_error()
 
