@@ -48,9 +48,9 @@ async def list_events(
     tag_ids: Annotated[list[TagID] | None, Query()] = None,
     event_id: Annotated[UUID | None, Query()] = None,
 ):
-    current_time = datetime.now(timezone.utc)
+
     try:
-        res = await db_get_events(event_id, name, tag_ids, current_time)
+        res = await db_get_events(event_id, name, tag_ids)
     except Exception:
         raise connection_error()
     return res

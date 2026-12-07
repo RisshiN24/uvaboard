@@ -3,7 +3,7 @@ import mysql.connector.aio
 
 from .config import db_config
 
-async def db_get_events(event_id, name, tag_ids, current_time):
+async def db_get_events(event_id, name, tag_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
             if event_id:
@@ -34,7 +34,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
-                            await cur.execute(query, (str(tag_id), current_time, "%"+name+"%"))
+                            await cur.execute(query, (str(tag_id), "%"+name+"%"))
                             res = await cur.fetchall()
                             final.extend(res)
                     # Case 2
@@ -45,7 +45,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             WHERE event_name LIKE %s
                             ORDER BY event_date
                         """
-                        await cur.execute(query, (current_time, "%"+name+"%"))
+                        await cur.execute(query, ("%"+name+"%",))
                         final = await cur.fetchall()
                 else:
                     # Case 3
@@ -63,7 +63,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
-                            await cur.execute(query, (str(tag_id), current_time))
+                            await cur.execute(query, (str(tag_id),))
                             res = await cur.fetchall()
                             final.extend(res)
                     # Case 4
@@ -73,7 +73,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             FROM Events
                             ORDER BY event_date
                         """
-                        await cur.execute(query, (current_time,))
+                        await cur.execute(query, ())
                         final = await cur.fetchall()
             except mysql.connector.Error as err:
                 logging.warning("%s", err)
