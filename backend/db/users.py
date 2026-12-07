@@ -23,7 +23,8 @@ async def db_list_created_events(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             # res is a list, could be empty
             return res
@@ -43,7 +44,8 @@ async def db_list_saved_events(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             # res is a list, could be empty
             return res
@@ -56,7 +58,8 @@ async def db_save_events(user_id, event_ids):
                 for event_id in event_ids:
                     await cur.execute(query, (str(user_id), str(event_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_remove_saved_events(user_id, event_ids):
@@ -67,7 +70,8 @@ async def db_remove_saved_events(user_id, event_ids):
                 for event_id in event_ids:
                     await cur.execute(query, (str(user_id), str(event_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_add_interests(user_id, tag_ids):
@@ -78,7 +82,8 @@ async def db_add_interests(user_id, tag_ids):
                 for tag_id in tag_ids:
                     await cur.execute(query, (str(user_id), str(tag_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 
@@ -89,7 +94,8 @@ async def db_list_interests(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             return res
 
@@ -101,7 +107,8 @@ async def db_delete_interests(user_id, tag_ids):
                 for tag_id in tag_ids:
                     await cur.execute(query, (str(user_id), str(tag_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_list_administered_orgs(user_id):
@@ -118,7 +125,8 @@ async def db_list_administered_orgs(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             return res
 
@@ -129,7 +137,8 @@ async def db_get_user(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 res = await cur.fetchone()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception 
             return res
 
@@ -140,7 +149,8 @@ async def db_update_user(user_id, name):
             try:
                 await cur.execute(query, (str(user_id), name))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_delete_user(user_id):
@@ -150,5 +160,6 @@ async def db_delete_user(user_id):
             try:
                 await cur.execute(query, (str(user_id),))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception

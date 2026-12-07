@@ -1,3 +1,4 @@
+import logging
 import mysql.connector.aio
 from .config import db_config
 
@@ -8,7 +9,8 @@ async def db_get_user_hashed_password(email):
             try:
                 await cur.execute(query, (email,))
                 res = await cur.fetchone()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             if res is None:
                 return None, None

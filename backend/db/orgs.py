@@ -1,3 +1,4 @@
+import logging
 import mysql.connector.aio
 from .config import db_config
 
@@ -8,7 +9,8 @@ async def db_list_orgs():
             try:
                 await cur.execute(query)
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             return res
 
@@ -19,7 +21,8 @@ async def db_get_org_id(org_name):
             try:
                 await cur.execute(query, (org_name,))
                 res = await cur.fetchone()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             return res
 
@@ -30,7 +33,8 @@ async def db_is_org_admin(user_id, org_id):
             try:
                 await cur.execute(query, (str(org_id), str(user_id)))
                 res = await cur.fetchone()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             if res:
                 return True
@@ -50,7 +54,8 @@ async def db_update_org(org_id, name = None, uva_status = None):
                 if uva_status:
                     await cur.execute(attr_queries["uva_status"], (uva_status, str(org_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_delete_org(org_id):
@@ -60,7 +65,8 @@ async def db_delete_org(org_id):
             try:
                 await cur.execute(query, (str(org_id),))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_get_org_events(org_id):
@@ -77,7 +83,8 @@ async def db_get_org_events(org_id):
             try:
                 await cur.execute(query, (str(org_id),))
                 res = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             # res is a list, could be empty
             return res
@@ -90,7 +97,8 @@ async def db_unlink_org_events(org_id, event_ids):
                 for event_id in event_ids:
                     await cur.execute(query, (str(org_id), str(event_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_link_org_events(org_id, event_ids):
@@ -101,5 +109,6 @@ async def db_link_org_events(org_id, event_ids):
                 for event_id in event_ids:
                     await cur.execute(query, (str(org_id), str(event_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception

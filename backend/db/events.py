@@ -1,4 +1,4 @@
-import mysql.connector
+import logging
 import mysql.connector.aio
 
 from .config import db_config
@@ -12,7 +12,8 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                     await cur.execute(query, (str(event_id),))
                     event = await cur.fetchone()
                     return event
-                except mysql.connector.Error:
+                except mysql.connector.Error as err:
+                    logging.warning("%s", err)
                     raise Exception
             final = []
             query = ""
@@ -77,7 +78,8 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                         """
                         await cur.execute(query, (current_time,))
                         final = await cur.fetchall()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
             return final
@@ -95,7 +97,8 @@ async def db_create_event(event_id, name, poster, event_date, creation_date, use
                 for tag_id in requested_tag_ids:
                     await cur.execute(query3, (str(event_id), str(tag_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_delete_events(user_id, event_ids):
@@ -106,7 +109,8 @@ async def db_delete_events(user_id, event_ids):
                 for event_id in event_ids:
                     await cur.execute(query, (str(user_id), str(event_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remove_tag_ids):
@@ -133,7 +137,8 @@ async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remov
                     for tag_id in remove_tag_ids:
                         await cur.execute(query, (str(event_id), str(tag_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 
@@ -144,6 +149,7 @@ async def db_check_event(event_id):
             try:
                 await cur.execute(query, (str(event_id),))
                 res = await cur.fetchone()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
             return res

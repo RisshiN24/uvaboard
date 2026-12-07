@@ -1,4 +1,5 @@
 import mysql.connector.aio
+import logging
 from .config import db_config
 
 async def db_create_feedback(feedback_id, notes, stars, submit_date, user_id = None, event_id = None):
@@ -9,7 +10,8 @@ async def db_create_feedback(feedback_id, notes, stars, submit_date, user_id = N
                 # Event ID and user ID could be None -> NULL in the DB
                 await cur.execute(query, (str(feedback_id), notes, stars, submit_date, str(event_id), str(user_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
 
 async def db_create_report(report_id, notes, category, submit_date, user_id = None, event_id = None):
@@ -20,5 +22,6 @@ async def db_create_report(report_id, notes, category, submit_date, user_id = No
                 # Event ID and user ID could be None -> NULL in the DB
                 await cur.execute(query, (str(report_id), notes, category, submit_date, str(event_id), str(user_id)))
                 await cnx.commit()
-            except mysql.connector.Error:
+            except mysql.connector.Error as err:
+                logging.warning("%s", err)
                 raise Exception
