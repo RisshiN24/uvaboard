@@ -84,6 +84,23 @@ CREATE TABLE Feedback (
     ON DELETE SET NULL
 );
 
+-- Advanced SQL: Create a trigger to stop users from leaving feedback on their own event
+DELIMITER //
+
+CREATE TRIGGER trg_feedback_no_self_review
+BEFORE INSERT ON Feedback
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM Events
+               WHERE event_id = NEW.event_id
+                 AND event_creator = NEW.user_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'You cannot leave feedback on your own event.';
+    END IF;
+END//
+
+DELIMITER ;
+
 -- Create tables (relationship)
 CREATE TABLE OrgTags (
     tag_id varchar(36) NOT NULL,
