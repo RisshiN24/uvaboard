@@ -31,15 +31,6 @@ async def list_orgs():
 
 @router.get("/{org_id}/events", response_model=list[EventDetails], response_model_exclude_unset=True)
 async def list_org_events(org_id: OrgIDPath, user_id: CurrentUser):
-    # Verify org admin status
-    try:
-        admin_status = await db_is_org_admin(user_id, org_id)
-    except Exception:
-        raise connection_error()
-
-    if not admin_status:
-        raise org_admin_required()
-
     # Get the org events from OrgEvents
     try:
         res = await db_get_org_events(org_id)
