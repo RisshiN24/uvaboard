@@ -38,8 +38,7 @@ async def db_is_org_admin(user_id, org_id):
                 raise Exception
             if res:
                 return True
-            else:
-                return False
+            return False
 
 async def db_update_org(org_id, name = None, uva_status = None):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
