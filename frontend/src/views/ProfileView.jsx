@@ -305,7 +305,7 @@ function SettingsTab() {
 }
 
 export default function ProfileView({ tab }) {
-  const { ready, signedIn, profile, savedIds, interestIds, myOrgs } = useApp();
+  const { ready, signedIn, profile, interestIds, myOrgs } = useApp();
   const current = TABS.some(([id]) => id === tab) ? tab : "flyers";
 
   if (!ready) return <Page><Spinner /></Page>;
@@ -323,7 +323,6 @@ export default function ProfileView({ tab }) {
             {since && <> · on the board since {since}</>}
           </p>
           <ul className="stats">
-            <li><b>{savedIds.size}</b> saved</li>
             <li><b>{interestIds.length}</b> interests</li>
             <li><b>{myOrgs.length}</b> orgs</li>
           </ul>

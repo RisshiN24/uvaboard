@@ -8,7 +8,7 @@ import { useApp } from "@/components/AppProvider";
 // the nav pinned up as paper tags, and the avatar menu.
 // `active` is one of "board", "saved", "orgs", "post" or null.
 export default function SiteHeader({ active = null, children }) {
-  const { signedIn, ready, savedIds } = useApp();
+  const { signedIn, ready } = useApp();
 
   return (
     <header>
@@ -17,7 +17,7 @@ export default function SiteHeader({ active = null, children }) {
       <nav aria-label="Main">
         <Link href="/" aria-current={active === "board" ? "page" : undefined} style={{ "--t": "-2deg" }}>Board</Link>
         <Link href="/?view=saved" aria-current={active === "saved" ? "page" : undefined} style={{ "--t": "1.5deg" }}>
-          Saved{signedIn ? ` (${savedIds.size})` : ""}
+          Saved
         </Link>
         <Link href="/orgs" aria-current={active === "orgs" ? "page" : undefined} style={{ "--t": "-1deg" }}>Orgs</Link>
         <Link href="/post" className="post" aria-current={active === "post" ? "page" : undefined} style={{ "--t": "1deg" }}>
