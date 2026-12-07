@@ -123,9 +123,9 @@ async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remov
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
             attr_queries = {
-                "name": "UPDATE Events SET event_name = %s WHERE event_id = %d",
-                "poster": "UPDATE Events SET poster = %s WHERE event_id = %d",
-                "event_date": "UPDATE Events SET event_date = %s WHERE event_id = %d"
+                "name": "UPDATE Events SET event_name = %s WHERE event_id = %s",
+                "poster": "UPDATE Events SET poster = %s WHERE event_id = %s",
+                "event_date": "UPDATE Events SET event_date = %s WHERE event_id = %s"
             }
             try:
                 if name:
