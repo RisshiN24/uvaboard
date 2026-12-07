@@ -39,7 +39,7 @@ async def db_list_saved_events(user_id):
                 )
                 SELECT *
                 FROM saved_event_ids INNER JOIN Events
-                    ON Events.event_id = saved_events_ids.event_id
+                    ON Events.event_id = saved_event_ids.event_id
             """
             try:
                 await cur.execute(query, (str(user_id),))
@@ -116,7 +116,7 @@ async def db_list_administered_orgs(user_id):
         async with await cnx.cursor(dictionary=True) as cur:
             query = """
                 WITH adminstered_org_ids AS (
-                    SELECT org_id FROM OrgAdmins WHERE = user_id = %s
+                    SELECT org_id FROM OrgAdmins WHERE user_id = %s
                 )
                 SELECT *
                 FROM adminstered_org_ids INNER JOIN Orgs
