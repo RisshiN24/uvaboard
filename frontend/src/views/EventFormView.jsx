@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import FlyerPaper from "@/components/FlyerPaper";
 import { PosterMaker, PosterUpload } from "@/components/PosterMaker";
@@ -71,11 +71,24 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
     ready && signedIn && editing
   );
   const ev = existing.data;
+  const managedOrgKey = myOrgs.map((org) => org.id).sort().join(",");
+  const existingOrgs = useLoad(
+    async () => {
+      const memberships = await Promise.all(managedOrgKey.split(",").map(async (id) => {
+        const events = await api.orgEvents(id);
+        return events.some((event) => event.id === ev.id) ? id : null;
+      }));
+      return memberships.filter(Boolean);
+    },
+    [ev?.id, managedOrgKey],
+    ready && signedIn && Boolean(ev && managedOrgKey)
+  );
 
   const [name, setName] = useState("");
   const [date, setDate] = useState(() => soon());
   const [tagIds, setTagIds] = useState([]);
-  const [orgId, setOrgId] = useState(initialOrgId);
+  const [orgSelection, setOrgSelection] = useState(null);
+  const [posted, setPosted] = useState(null);
   const [posterMode, setPosterMode] = useState(editing ? "keep" : "design");
   const [designFile, setDesignFile] = useState(null);
   const [uploadFile, setUploadFile] = useState(null);
@@ -83,6 +96,8 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const exportPoster = useRef(null);
+  const savedDetails = useRef(null);
+  const savedOrgIds = useRef(null);
 
   // Fill the form once the event loads.
   useEffect(() => {
@@ -94,12 +109,10 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
 
   const posterFile = posterMode === "design" ? designFile : posterMode === "upload" ? uploadFile : null;
   const previewUrl = useObjectUrl(posterFile);
-  const orgName = useMemo(() => myOrgs.find((o) => o.id === orgId)?.name ?? "", [myOrgs, orgId]);
-
-  // Drop a preselected org the user doesn't manage.
-  useEffect(() => {
-    if (ready && orgId && !myOrgs.some((o) => o.id === orgId)) setOrgId("");
-  }, [ready, orgId, myOrgs]);
+  const managedOrgIds = new Set(myOrgs.map((org) => org.id));
+  const orgIds = (orgSelection ?? (editing ? existingOrgs.data ?? [] : [initialOrgId]))
+    .filter((id) => managedOrgIds.has(id));
+  const orgNames = myOrgs.filter((org) => orgIds.includes(org.id)).map((org) => org.name).join(" · ");
 
   if (!ready) return <Page active={editing ? null : "post"}><Spinner /></Page>;
   if (!signedIn) {
@@ -117,6 +130,14 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
       </Page>
     );
   }
+  if (editing && managedOrgKey && existingOrgs.error) {
+    return (
+      <Page>
+        <div className="center-note"><ErrorNote message={existingOrgs.error} onRetry={existingOrgs.reload} /></div>
+      </Page>
+    );
+  }
+  if (editing && managedOrgKey && existingOrgs.loading) return <Page><Spinner label="Loading organization links…" /></Page>;
 
   const validate = (poster) => {
     const e = {};
@@ -132,29 +153,88 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
     return Object.keys(e).length === 0;
   };
 
+  const saveOrgLinks = async (eventId, initialIds) => {
+    const linked = savedOrgIds.current ?? new Set(initialIds);
+    savedOrgIds.current = linked;
+    const selected = new Set(orgIds);
+    for (const id of selected) {
+      if (linked.has(id)) continue;
+      await api.linkOrgEvents(id, [eventId]);
+      linked.add(id);
+    }
+    for (const id of linked) {
+      if (selected.has(id) || !managedOrgIds.has(id)) continue;
+      await api.unlinkOrgEvents(id, [eventId]);
+      linked.delete(id);
+    }
+  };
+
+  const finishPosting = async (publication) => {
+    let { id } = publication;
+    if (!id) {
+      const matches = (await api.myEvents()).filter((event) =>
+        !publication.previousIds.has(event.id) &&
+        event.name === publication.name && event.date.getTime() === publication.timestamp
+      );
+      if (matches.length !== 1) {
+        throw new Error("We couldn't identify the new flyer. Open it from Your flyers to finish linking organizations.");
+      }
+      id = matches[0].id;
+      setPosted({ ...publication, id });
+    }
+    await saveOrgLinks(id, [publication.orgId]);
+  };
+
   const submit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     setFormError("");
     setBusy(true);
-    // A designed poster is redrawn now so it matches what's in the form.
-    let poster = posterFile;
-    if (posterMode === "design" && exportPoster.current) poster = await exportPoster.current();
-    if (!validate(poster)) return setBusy(false);
     try {
+      if (posted) {
+        await finishPosting(posted);
+        toast("Your flyer is up on the board!");
+        router.push("/");
+        return;
+      }
+
+      // A designed poster is redrawn now so it matches what's in the form.
+      const poster = posterMode === "design" && exportPoster.current ? await exportPoster.current() : posterFile;
+      if (!validate(poster)) return setBusy(false);
       if (editing) {
-        const before = new Set(ev.tagIds);
-        const after = new Set(tagIds);
-        await api.updateEvent(ev.id, {
-          name: name.trim() !== ev.name ? name.trim() : undefined,
-          date: date !== localIso(ev.date) ? date : undefined,
-          poster: poster ?? undefined,
-          addTagIds: tagIds.filter((id) => !before.has(id)),
-          removeTagIds: ev.tagIds.filter((id) => !after.has(id)),
-        });
+        const before = savedDetails.current ?? { name: ev.name, date: localIso(ev.date), tagIds: ev.tagIds };
+        const details = { name: name.trim(), date, tagIds, posterMode, posterFile };
+        const changes = {
+          name: details.name !== before.name ? details.name : undefined,
+          date: details.date !== before.date ? details.date : undefined,
+          poster: poster && (posterFile !== before.posterFile || posterMode !== before.posterMode) ? poster : undefined,
+          addTagIds: tagIds.filter((id) => !before.tagIds.includes(id)),
+          removeTagIds: before.tagIds.filter((id) => !tagIds.includes(id)),
+        };
+        if (changes.name || changes.date || changes.poster || changes.addTagIds.length || changes.removeTagIds.length) {
+          await api.updateEvent(ev.id, changes);
+          savedDetails.current = details;
+        }
+        await saveOrgLinks(ev.id, existingOrgs.data ?? []);
         toast("Flyer updated");
         router.push("/me?tab=flyers");
       } else {
-        await api.createEvent({ name: name.trim(), date, tagIds, orgId: orgId || null, poster });
+        const [orgId] = orgIds;
+        const eventName = name.trim();
+        // The create response may omit the ID. Capture existing IDs before posting a multi-org flyer.
+        const previousIds = orgIds.length > 1 ? new Set((await api.myEvents()).map((event) => event.id)) : null;
+        const created = await api.createEvent({ name: eventName, date, tagIds, orgId, poster });
+        if (previousIds) {
+          const publication = {
+            id: created?.event_id ?? created?.id,
+            orgId,
+            previousIds,
+            name: eventName,
+            timestamp: new Date(date).getTime(),
+          };
+          setPosted(publication);
+          await finishPosting(publication);
+        }
         toast("Your flyer is up on the board!");
         router.push("/");
       }
@@ -167,6 +247,29 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
   const posterTabs = editing
     ? [["keep", "Keep current"], ["design", "Design new"], ["upload", "Upload new"]]
     : [["design", "Design one"], ["upload", "Upload an image"]];
+  const orgPicker = myOrgs.length > 0 && (
+    <Field label="Hosting organizations" hint="Choose the organizations you manage that should host this event.">
+      <TagPicker tags={myOrgs} value={orgIds} onChange={setOrgSelection} label="Hosting organizations" disabled={busy} />
+    </Field>
+  );
+
+  if (posted) {
+    return (
+      <Page active="post" width="narrow">
+        <PageTitle>Finish linking organizations</PageTitle>
+        <Card>
+          <form className="form" onSubmit={submit}>
+            {orgPicker}
+            <FormError>{formError}</FormError>
+            <div className="row-btns">
+              <button className="btn pri" disabled={busy}>{busy ? "Saving links…" : "Save organization links"}</button>
+              <Link href="/me?tab=flyers" className="btn">Your flyers</Link>
+            </div>
+          </form>
+        </Card>
+      </Page>
+    );
+  }
 
   return (
     <Page active={editing ? null : "post"}>
@@ -184,24 +287,7 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
               <Field label="Date and time" htmlFor="evDate" error={errors.date}>
                 <input id="evDate" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} required />
               </Field>
-              {editing ? (
-                ev.org && (
-                  <Field label="Hosted by" hint="The hosting org can't be changed after posting.">
-                    <p className="static">{ev.org}</p>
-                  </Field>
-                )
-              ) : myOrgs.length > 0 && (
-                <Field
-                  label="Post as"
-                  htmlFor="evOrg"
-                  hint="Org admins can post on behalf of their org."
-                >
-                  <select id="evOrg" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-                    <option value="">Just me</option>
-                    {myOrgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                  </select>
-                </Field>
-              )}
+              {orgPicker}
               <Field label="Tags" hint={tags?.length ? "Tags help people find your event and power the Tailored board." : undefined}>
                 <TagPicker value={tagIds} onChange={setTagIds} />
               </Field>
@@ -220,7 +306,7 @@ export default function EventFormView({ eventId, initialOrgId = "" }) {
             {posterMode === "keep" && <p className="field-hint">The current poster stays as it is.</p>}
             {/* Kept mounted so switching tabs doesn't lose the design. */}
             <div hidden={posterMode !== "design"}>
-              <PosterMaker name={name} date={date} kicker={orgName || ev?.org || ""} onChange={setDesignFile} exportRef={exportPoster} />
+              <PosterMaker name={name} date={date} kicker={orgNames} onChange={setDesignFile} exportRef={exportPoster} />
             </div>
             {posterMode === "upload" && <PosterUpload file={uploadFile} onChange={setUploadFile} />}
             {errors.poster && <p className="field-err" role="alert">{errors.poster}</p>}

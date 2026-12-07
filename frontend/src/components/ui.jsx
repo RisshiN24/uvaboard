@@ -115,7 +115,7 @@ export function LoginPrompt({ what = "see this page", next = "/" }) {
 }
 
 // Chips for picking tags. `value` is a list of tag ids.
-export function TagPicker({ value, onChange, tags, max, label = "Tags" }) {
+export function TagPicker({ value, onChange, tags, max, label = "Tags", disabled = false }) {
   const { tags: allTags } = useApp();
   const list = tags ?? allTags;
   if (list == null) return <Spinner label="Loading tags…" />;
@@ -135,7 +135,7 @@ export function TagPicker({ value, onChange, tags, max, label = "Tags" }) {
           key={t.id}
           className="chip"
           aria-pressed={chosen.has(t.id)}
-          disabled={!chosen.has(t.id) && max && chosen.size >= max}
+          disabled={disabled || (!chosen.has(t.id) && max && chosen.size >= max)}
           onClick={() => toggle(t.id)}
         >
           {t.name}
