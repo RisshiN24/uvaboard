@@ -115,21 +115,21 @@ async def db_delete_events(user_id, event_ids):
                 logging.warning("%s", err)
                 raise Exception
 
-async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remove_tag_ids):
+async def db_update_event(event_id, user_id, name, poster, event_date, add_tag_ids, remove_tag_ids):
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
             attr_queries = {
-                "name": "UPDATE Events SET event_name = %s WHERE event_id = %s",
-                "poster": "UPDATE Events SET poster = %s WHERE event_id = %s",
-                "event_date": "UPDATE Events SET event_date = %s WHERE event_id = %s"
+                "name": "UPDATE Events SET event_name = %s WHERE event_id = %s AND event_creator = %s",
+                "poster": "UPDATE Events SET poster = %s WHERE event_id = %s AND event_creator = %s",
+                "event_date": "UPDATE Events SET event_date = %s WHERE event_id = %s AND event_creator = %s"
             }
             try:
                 if name:
-                    await cur.execute(attr_queries["name"], (name, str(event_id)))
+                    await cur.execute(attr_queries["name"], (name, str(event_id), str(user_id)))
                 if poster:
-                    await cur.execute(attr_queries["poster"], (poster, str(event_id)))
+                    await cur.execute(attr_queries["poster"], (poster, str(event_id), str(user_id)))
                 if event_date:
-                    await cur.execute(attr_queries["event_date"], (event_date, str(event_id)))
+                    await cur.execute(attr_queries["event_date"], (event_date, str(event_id), str(user_id)))
                 if add_tag_ids:
                     query = "INSERT INTO EventTags (event_id, tag_id) VALUES (%s, %s)"
                     for tag_id in add_tag_ids:

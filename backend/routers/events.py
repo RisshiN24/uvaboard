@@ -165,7 +165,7 @@ async def update_event(
                 if found_tag_id is None:
                     raise tag_not_found()
 
-        await db_update_event(event_id, name, poster_bytes, event_date, add_tag_ids, remove_tag_ids)
+        await db_update_event(event_id, user_id, name, poster_bytes, event_date, add_tag_ids, remove_tag_ids)
     except HTTPException:
         raise
     except Exception:
