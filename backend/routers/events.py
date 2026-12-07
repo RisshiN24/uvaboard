@@ -42,7 +42,7 @@ def validate_poster(poster: UploadFile) -> bytes:
     return data
 
 
-@router.get("", response_model=list[EventDetails], response_model_exclude_unset=True)
+@router.get("", response_model=EventDetails | list[EventDetails], response_model_exclude_unset=True)
 async def list_events(
     name: Annotated[str | None, Query(max_length=200)] = None,
     tag_ids: Annotated[list[TagID] | None, Query()] = None,
@@ -139,7 +139,9 @@ async def update_event(
     add_tag_ids: Annotated[list[TagID] | None, Form()] = None,
     remove_tag_ids: Annotated[list[TagID] | None, Form()] = None,
 ):
-    poster_bytes = await run_in_threadpool(validate_poster, poster) if poster is not None else None
+    poster_bytes = None
+    if poster is not None:
+        poster_bytes = await run_in_threadpool(validate_poster, poster)
 
     try:
         found_event_id = await db_check_event(event_id)
@@ -156,6 +158,7 @@ async def update_event(
                 found_tag_id = await db_check_tag(tag_id)
                 if found_tag_id is None:
                     raise tag_not_found()
+
         if remove_tag_ids:
             for tag_id in remove_tag_ids:
                 found_tag_id = await db_check_tag(tag_id)
