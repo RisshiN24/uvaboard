@@ -91,11 +91,16 @@ async def db_create_event(event_id, name, poster, event_date, creation_date, use
             query2 = "INSERT INTO OrgEvents (org_id, event_id) VALUES (%s, %s)"
             query3 = "INSERT INTO EventTags (event_id, tag_id) VALUES (%s, %s)"
             try:
+                logging.warning("Executing first query (inserting into Events)")
                 await cur.execute(query1, (str(event_id), name, poster, creation_date, event_date, str(user_id)))
+                logging.warning("Executed first query (insert into Events)")
                 if org_id:
                     await cur.execute(query2, (str(org_id), str(event_id)))
-                for tag_id in requested_tag_ids:
-                    await cur.execute(query3, (str(event_id), str(tag_id)))
+                    logging.warning("Executed second query (insert into OrgEvents)")
+                if requested_tag_ids:
+                    for tag_id in requested_tag_ids:
+                        await cur.execute(query3, (str(event_id), str(tag_id)))
+                        logging.warning("Executed third query (insert into EventTags)")
                 await cnx.commit()
             except mysql.connector.Error as err:
                 logging.warning("%s", err)
