@@ -31,7 +31,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             FROM Events INNER JOIN tagged_event_ids
                                 ON tagged_event_ids.event_id = Events.event_id
                             WHERE event_date >= %s 
-                                AND name LIKE %s
+                                AND event_name LIKE %s
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
@@ -44,7 +44,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             SELECT *
                             FROM Events
                             WHERE event_date >= %s
-                                AND name LIKE %s
+                                AND event_name LIKE %s
                             ORDER BY event_date
                         """
                         await cur.execute(query, (current_time, "%"+name+"%"))
@@ -52,6 +52,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                 else:
                     # Case 3
                     if tag_ids:
+                        logging.warning("%s", tag_ids)
                         query = """
                             WITH tagged_event_ids AS (
                                 SELECT event_id
@@ -122,7 +123,7 @@ async def db_update_event(event_id, name, poster, event_date, add_tag_ids, remov
     async with await mysql.connector.aio.connect(**db_config) as cnx:
         async with await cnx.cursor(dictionary=True) as cur:
             attr_queries = {
-                "name": "UPDATE Events SET name = %s WHERE event_id = %d",
+                "name": "UPDATE Events SET event_name = %s WHERE event_id = %d",
                 "poster": "UPDATE Events SET poster = %s WHERE event_id = %d",
                 "event_date": "UPDATE Events SET event_date = %s WHERE event_id = %d"
             }
