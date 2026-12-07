@@ -43,8 +43,7 @@ function BoardNote({ title, children, color = "#fde047" }) {
 export default function Board({ view }) {
   const { ready, signedIn, savedIds, interestIds, tags } = useApp();
   const savedOnly = view === "saved";
-  const [rawEvents, setRawEvents] = useState(null);
-  const [loadError, setLoadError] = useState(null);
+  const [result, setResult] = useState(null);
   const [filters, setFilters] = useState(START_FILTERS);
   const [openId, setOpenId] = useState(null);
   const [size, setSize] = useState(null); // board height + viewport width, measured on the client
@@ -52,33 +51,54 @@ export default function Board({ view }) {
   const corkRef = useRef(null);
   const requestRef = useRef(0);
 
-  // The search box and tag chips are sent to GET /events as ?name= and ?tag_ids=.
+  // Search, tag chips, and Tailored interests all use the event feed's query filters.
   const name = useDebounced(filters.q.trim(), SEARCH_DELAY_MS);
+  const tailored = filters.mode === "tailored";
   const tagKey = [...filters.tags].sort().join(",");
+  const interestKey = tailored && signedIn ? [...interestIds].sort().join(",") : "";
   const searching = Boolean(name || tagKey);
+  const canLoad = !tailored || (ready && Boolean(interestKey));
+  const queryKey = JSON.stringify([name, tagKey, interestKey]);
+  const currentResult = canLoad && result?.key === queryKey ? result : null;
+  const rawEvents = currentResult?.events ?? null;
+  const loadError = currentResult?.error;
 
   const load = useCallback(async () => {
+    if (!canLoad) return;
     const request = ++requestRef.current;
-    setLoadError(null);
+    setResult(null);
     try {
-      const list = await api.events({ name: name || undefined, tagIds: tagKey ? tagKey.split(",") : undefined });
-      if (request === requestRef.current) setRawEvents(list);
+      const primaryTags = interestKey || tagKey;
+      const primary = api.events({ name, tagIds: primaryTags ? primaryTags.split(",") : undefined });
+      let events;
+      if (interestKey && tagKey && interestKey !== tagKey) {
+        // Each tag group matches any of its IDs. Intersect the results to require both groups.
+        const [tailoredEvents, tagMatches] = await Promise.all([
+          primary,
+          api.events({ name, tagIds: tagKey.split(",") }),
+        ]);
+        const matchingIds = new Set(tagMatches.map((event) => event.id));
+        events = tailoredEvents.filter((event) => matchingIds.has(event.id));
+      } else {
+        events = await primary;
+      }
+      if (request === requestRef.current) setResult({ key: queryKey, events });
     } catch (err) {
       if (request !== requestRef.current) return;
-      setLoadError(err.message);
-      setRawEvents((cur) => cur ?? []);
+      setResult({ key: queryKey, error: err.message });
     }
-  }, [name, tagKey]);
+  }, [canLoad, name, tagKey, interestKey, queryKey]);
 
   useEffect(() => {
     load();
+    return () => { requestRef.current += 1; };
   }, [load]);
 
   const { events, ready: postersReady } = useFlyers(rawEvents);
 
   const visible = useMemo(
-    () => filterEvents(events, { ...filters, savedOnly, saved: savedIds }, interestIds),
-    [events, filters, savedOnly, savedIds, interestIds]
+    () => filterEvents(events, { savedOnly, saved: savedIds }),
+    [events, savedOnly, savedIds]
   );
 
   const layout = useMemo(
@@ -149,39 +169,45 @@ export default function Board({ view }) {
 
   const openEvent = events.find((e) => e.id === openId);
   const closeModal = useCallback(() => setOpenId(null), []);
-  const onDeleted = useCallback((id) => setRawEvents((list) => list?.filter((e) => e.id !== id) ?? list), []);
+  const onDeleted = useCallback((id) => {
+    setResult((current) => current?.events
+      ? { ...current, events: current.events.filter((event) => event.id !== id) }
+      : current);
+  }, []);
 
   // What to pin in the middle when there are no flyers to show.
   let note = null;
-  if (rawEvents == null || !postersReady || !ready) {
+  if (!ready) {
     note = <BoardNote title="Pinning flyers…" color="#fef3c7"><p>One moment.</p></BoardNote>;
-  } else if (loadError && events.length === 0) {
-    note = (
-      <BoardNote title="Couldn't load the board" color="#fecaca">
-        <p>{loadError}</p>
-        <button className="btn pri sm" onClick={load}>Try again</button>
-      </BoardNote>
-    );
   } else if (savedOnly && !signedIn) {
     note = (
       <BoardNote title="Your saved flyers live here">
         <p><Link href="/login">Log in</Link> to save events and see them on one board.</p>
       </BoardNote>
     );
-  } else if (filters.mode === "tailored" && !signedIn) {
+  } else if (tailored && !signedIn) {
     note = (
       <BoardNote title="A board just for you">
         <p><Link href="/login">Log in</Link> and pick some interests to see events picked for you.</p>
       </BoardNote>
     );
-  } else if (filters.mode === "tailored" && interestIds.length === 0) {
+  } else if (tailored && interestIds.length === 0) {
     note = (
       <BoardNote title="No interests yet">
         <p><Link href="/me?tab=interests">Pick a few interests</Link> and this board fills with matching events.</p>
       </BoardNote>
     );
+  } else if (loadError) {
+    note = (
+      <BoardNote title="Couldn't load the board" color="#fecaca">
+        <p>{loadError}</p>
+        <button className="btn pri sm" onClick={load}>Try again</button>
+      </BoardNote>
+    );
+  } else if (!postersReady) {
+    note = <BoardNote title="Pinning flyers…" color="#fef3c7"><p>One moment.</p></BoardNote>;
   } else if (visible.length === 0) {
-    note = events.length === 0 && !searching ? (
+    note = events.length === 0 && !searching && !tailored ? (
       <BoardNote title="The board is empty">
         <p>No upcoming events yet. <Link href="/post">Post the first flyer.</Link></p>
       </BoardNote>

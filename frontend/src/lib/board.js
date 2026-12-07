@@ -56,15 +56,10 @@ export const fullDate = (d) =>
   tm(d);
 
 // ---------- filtering ----------
-// Name and tag filters run on the server (GET /events). This keeps the saved-only view and the
-// Tailored mode (any of the user's interest tag ids), then sorts soonest first.
-export function filterEvents(events, f, interests) {
+// Apply the saved-only view and sort soonest first after the API filters by name and tags.
+export function filterEvents(events, { savedOnly, saved }) {
   return events
-    .filter((e) => {
-      if (f.savedOnly && !f.saved.has(e.id)) return false;
-      if (f.mode === "tailored" && !e.tagIds.some((t) => interests.includes(t))) return false;
-      return true;
-    })
+    .filter((event) => !savedOnly || saved.has(event.id))
     .sort((a, b) => a.s.localeCompare(b.s));
 }
 
