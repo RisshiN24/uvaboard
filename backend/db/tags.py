@@ -7,7 +7,6 @@ async def db_list_tags():
         async with await cnx.cursor(dictionary=True) as cur:
             query = "SELECT * FROM Tags"
             try:
-                # TODO: Do I pass in an empty tuple or nothing and just one arg?
                 await cur.execute(query, ())
                 res = await cur.fetchall()
             except mysql.connector.Error as err:
