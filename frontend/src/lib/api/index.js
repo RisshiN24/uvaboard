@@ -94,7 +94,8 @@ function loadTagCatalog() {
   return tagCatalog;
 }
 
-async function events(rows) {
+async function events(response) {
+  const rows = response && typeof response === "object" && !Array.isArray(response) ? [response] : response;
   const needsCatalog = Array.isArray(rows) && rows.some((row) =>
     row.tag_ids?.length || row.tag_names?.length || row.tags?.some((tag) => typeof tag === "string")
   );
