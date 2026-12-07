@@ -30,8 +30,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             SELECT *
                             FROM Events INNER JOIN tagged_event_ids
                                 ON tagged_event_ids.event_id = Events.event_id
-                            WHERE event_date >= %s 
-                                AND event_name LIKE %s
+                            WHERE event_name LIKE %s
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
@@ -43,8 +42,7 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                         query = """
                             SELECT *
                             FROM Events
-                            WHERE event_date >= %s
-                                AND event_name LIKE %s
+                            WHERE event_name LIKE %s
                             ORDER BY event_date
                         """
                         await cur.execute(query, (current_time, "%"+name+"%"))
@@ -62,7 +60,6 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                             SELECT *
                             FROM Events INNER JOIN tagged_event_ids
                                 ON tagged_event_ids.event_id = Events.event_id
-                            WHERE event_date >= %s
                             ORDER BY event_date
                         """
                         for tag_id in tag_ids:
@@ -74,7 +71,6 @@ async def db_get_events(event_id, name, tag_ids, current_time):
                         query = """
                             SELECT *
                             FROM Events
-                            WHERE event_date >= %s
                             ORDER BY event_date
                         """
                         await cur.execute(query, (current_time,))
