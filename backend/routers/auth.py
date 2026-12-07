@@ -1,16 +1,11 @@
 import logging
-from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
-from time import perf_counter
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
+from fastapi import APIRouter
 from pydantic import BaseModel, EmailStr, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
-from starlette.exceptions import HTTPException
 
 from ..db.auth import db_get_user_hashed_password
 from ..db.tags import db_check_tag
@@ -18,45 +13,12 @@ from ..db.users import db_add_interests, db_create_user
 from ..errors import connection_error, tag_not_found
 from ..schemas import Name, RequestBody, TagID
 from ..security import hash_password, issue_access_token, unauthorized, verify_password
+from .logging import LoggingRoute
 
 logger = logging.getLogger("uvicorn.error.uvaboard.auth")
 
 
-class AuthLoggingRoute(APIRoute):
-    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
-        handler = super().get_route_handler()
-
-        async def log_outcome(request: Request) -> Response:
-            start = perf_counter()
-            try:
-                response = await handler(request)
-            except HTTPException as exc:
-                log_status(exc.status_code, start)
-                raise
-            except RequestValidationError:
-                log_status(422, start)
-                raise
-            except Exception:
-                log_status(500, start)
-                raise
-
-            log_status(response.status_code, start)
-            return response
-
-        def log_status(status_code: int, start: float) -> None:
-            level = logging.ERROR if status_code >= 500 else logging.INFO
-            logger.log(
-                level,
-                "Auth %s returned HTTP %d in %.1f ms",
-                self.name,
-                status_code,
-                (perf_counter() - start) * 1000,
-            )
-
-        return log_outcome
-
-
-router = APIRouter(prefix="/auth", tags=["Authentication"], route_class=AuthLoggingRoute)
+router = APIRouter(prefix="/auth", tags=["Authentication"], route_class=LoggingRoute)
 
 
 class Login(RequestBody):

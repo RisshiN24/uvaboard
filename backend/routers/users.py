@@ -20,8 +20,9 @@ from ..db.users import (
     db_update_user,
     db_delete_user
 )
+from .logging import LoggingRoute
 
-router = APIRouter(prefix="/users", tags=["Users"])
+router = APIRouter(prefix="/users", tags=["Users"], route_class=LoggingRoute)
 
 
 class UpdateUser(RequestBody):

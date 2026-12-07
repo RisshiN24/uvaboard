@@ -14,8 +14,9 @@ from ..db.tags import db_check_tag
 from ..schemas import EventDetails, EventIDs, EventTimestamp, OrgID, TagID
 from ..security import CurrentUser
 from ..errors import connection_error, event_not_found, org_admin_required, tag_not_found
+from .logging import LoggingRoute
 
-router = APIRouter(prefix="/events", tags=["Events"])
+router = APIRouter(prefix="/events", tags=["Events"], route_class=LoggingRoute)
 POSTER_MAX_BYTES = 1_000_000
 POSTER_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG"}
 

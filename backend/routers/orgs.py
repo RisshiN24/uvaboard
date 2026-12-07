@@ -9,8 +9,9 @@ from ..security import CurrentUser
 
 from ..db.orgs import db_list_orgs, db_is_org_admin, db_delete_org, db_update_org, db_get_org_events, db_unlink_org_events, db_link_org_events
 from ..db.events import db_check_event
+from .logging import LoggingRoute
 
-router = APIRouter(prefix="/orgs", tags=["Organizations"])
+router = APIRouter(prefix="/orgs", tags=["Organizations"], route_class=LoggingRoute)
 OrgIDPath = Annotated[OrgID, Path()]
 
 

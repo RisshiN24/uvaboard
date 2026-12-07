@@ -9,8 +9,9 @@ from ..errors import account_mismatch, connection_error
 from ..schemas import RequestBody, ShortText
 from ..security import OptionalUser, unauthorized
 from ..db.submissions import db_create_feedback, db_create_report
+from .logging import LoggingRoute
 
-router = APIRouter(tags=["Feedback and reports"])
+router = APIRouter(tags=["Feedback and reports"], route_class=LoggingRoute)
 
 
 class Submission(RequestBody):
