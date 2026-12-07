@@ -25,7 +25,7 @@ npm run build && npm start   # production
 
 ## Deploy (GCP)
 
-- Set `API_URL` before `npm run build` (it's read at build time).
+- Set `API_URL` on the frontend Cloud Run service to the backend service URL. The frontend reads it at runtime.
 - Serve over HTTPS.
 - No CORS needed: the browser only talks to the Next.js server.
 
