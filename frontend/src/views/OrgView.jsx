@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { orgColor, orgInitials } from "@/components/OrgBadge";
-import { Card, ConfirmButton, Count, EmptyNote, ErrorNote, Field, FlyerWall, FormError, Page, Spinner, useLoad } from "@/components/ui";
+import { Card, ConfirmButton, Count, EmptyNote, ErrorNote, Field, FlyerWall, FormError, LoginPrompt, Page, Spinner, useLoad } from "@/components/ui";
 import { api } from "@/lib/api";
-import { eventOrgId } from "@/lib/api/normalize";
 import { md, tm } from "@/lib/board";
 
 function EditDetails({ org, onSaved }) {
@@ -104,9 +103,8 @@ function EventChecklist({ events, actionLabel, confirmLabel, onAction }) {
 
 const plural = (n) => `${n} event${n === 1 ? "" : "s"}`;
 
-function LinkedEvents({ org, onChanged }) {
+function LinkedEvents({ org, linked }) {
   const { toast } = useApp();
-  const linked = useLoad(() => api.orgEvents(org.id), [org.id]);
   const mine = useLoad(() => api.myEvents(), []);
 
   const linkedIds = new Set((linked.data ?? []).map((e) => e.id));
@@ -120,7 +118,6 @@ function LinkedEvents({ org, onChanged }) {
       await api.unlinkOrgEvents(org.id, ids);
       linked.setData((list) => list.filter((e) => !ids.includes(e.id)));
       mine.reload();
-      onChanged();
       toast(`Removed ${plural(ids.length)} from ${org.name}`);
       return true;
     } catch (err) {
@@ -134,7 +131,6 @@ function LinkedEvents({ org, onChanged }) {
       await api.linkOrgEvents(org.id, ids);
       linked.reload();
       mine.reload();
-      onChanged();
       toast(`Added ${plural(ids.length)} to ${org.name}`);
       return true;
     } catch (err) {
@@ -226,20 +222,12 @@ function DeleteOrg({ org, onDeleted }) {
 
 // One organization: its upcoming flyers, plus admin tools for its admins.
 export default function OrgView({ orgId }) {
-  const { myOrgs, refreshUser, ready } = useApp();
+  const { myOrgs, refreshUser, ready, signedIn } = useApp();
   const router = useRouter();
   const orgs = useLoad(() => api.orgs(), [orgId]);
-  const events = useLoad(() => api.events(), [orgId]);
   const org = orgs.data?.find((o) => o.id === orgId);
   const admin = myOrgs.some((o) => o.id === orgId);
-  const incomplete = events.data?.some((event) =>
-    !eventOrgId(event, orgs.data ?? []) && (!event.orgKnown || event.org)
-  );
-  const adminEvents = useLoad(
-    async () => ({ orgId, events: await api.orgEvents(orgId) }),
-    [orgId],
-    ready && admin && Boolean(incomplete)
-  );
+  const events = useLoad(() => api.orgEvents(orgId), [orgId, signedIn], ready && signedIn && Boolean(org));
   const [manage, setManage] = useState(false);
   useEffect(() => setManage(false), [orgId]);
 
@@ -257,12 +245,10 @@ export default function OrgView({ orgId }) {
     );
   }
 
-  const managedEvents = admin && incomplete && adminEvents.data?.orgId === orgId ? adminEvents.data.events : null;
   const now = Date.now();
-  const upcoming = managedEvents
-    ? managedEvents.filter((event) => event.date.getTime() > now)
-    : events.data?.filter((event) => eventOrgId(event, orgs.data) === orgId);
-  const complete = upcoming && (!incomplete || managedEvents);
+  const upcoming = events.data
+    ?.filter((event) => event.date.getTime() > now)
+    .sort((a, b) => a.date - b.date);
   return (
     <Page active="orgs">
       <p className="crumbs"><Link href="/orgs">← All organizations</Link></p>
@@ -272,7 +258,7 @@ export default function OrgView({ orgId }) {
           <h1>{org.name}</h1>
           <p className="org-head-meta">
             {org.created && <span>On the board since {org.created.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>}
-            {complete && <span>{upcoming.length} upcoming</span>}
+            {signedIn && upcoming && <span>{upcoming.length} upcoming</span>}
           </p>
         </div>
         {admin && (
@@ -295,13 +281,7 @@ export default function OrgView({ orgId }) {
                 refreshUser();
               }}
             />
-            <LinkedEvents
-              org={org}
-              onChanged={() => {
-                events.reload();
-                if (incomplete) adminEvents.reload();
-              }}
-            />
+            <LinkedEvents org={org} linked={events} />
             <DeleteOrg
               org={org}
               onDeleted={async () => {
@@ -315,30 +295,20 @@ export default function OrgView({ orgId }) {
 
       <section className="psec">
         <div className="psec-head"><div><h2>Upcoming events</h2></div></div>
-        {events.error ? (
+        {!signedIn ? (
+          <LoginPrompt what="see this organization's events" next={`/orgs/${orgId}`} />
+        ) : events.error ? (
           <ErrorNote message={events.error} onRetry={events.reload} />
-        ) : admin && incomplete && adminEvents.loading ? (
+        ) : !upcoming ? (
           <Spinner />
         ) : (
           <FlyerWall
             events={upcoming}
-            onDeleted={(id) => {
-              events.setData((list) => list?.filter((event) => event.id !== id));
-              if (managedEvents) {
-                adminEvents.setData((state) => ({ ...state, events: state.events.filter((event) => event.id !== id) }));
-              }
-            }}
+            onDeleted={(id) => events.setData((list) => list.filter((event) => event.id !== id))}
             empty={
-              complete ? (
-                <EmptyNote title="Nothing coming up">
-                  <p>{org.name} has no upcoming events on the board.</p>
-                </EmptyNote>
-              ) : (
-                <ErrorNote
-                  message={(admin && adminEvents.error) || "The event feed is missing organization information."}
-                  onRetry={admin && incomplete ? adminEvents.reload : events.reload}
-                />
-              )
+              <EmptyNote title="Nothing coming up">
+                <p>{org.name} has no upcoming events on the board.</p>
+              </EmptyNote>
             }
           />
         )}

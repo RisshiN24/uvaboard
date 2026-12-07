@@ -402,9 +402,8 @@ route("GET", "/tags", () => db.tags.map(tagOut));
 route("GET", "/orgs", () => db.orgs.map(orgOut));
 
 route("GET", "/orgs/:id/events", ({ user, params }) => {
-  const me = user();
+  user();
   findOrg(params.id);
-  if (!isAdmin(me, params.id)) fail(403, "Forbidden - you are not an admin of this org.");
   const ids = new Set(db.orgEvents.filter(([o]) => o === params.id).map(([, e]) => e));
   return eventsOut(db.events.filter((e) => ids.has(e.event_id)));
 });
